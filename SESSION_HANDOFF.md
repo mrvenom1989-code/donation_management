@@ -13,6 +13,14 @@
 - Added Vitest unit tests (`tests/rbac.test.ts`, `tests/money.test.ts`, `tests/donations-and-receipts.test.ts`).
 
 ### Next Steps
-1. Configure `.env.local` with live Supabase project credentials and apply `supabase/migrations/0001_foundation_schema.sql` and `0002_rls_and_functions.sql`.
-2. Confirm product-owner open items from `AGENTS.md` Section 24 before Phase 2/4 (institution legal details, anonymous leaderboard presentation, donor merge workflow).
-3. Proceed to Phase 2 (Public website with live Supabase campaign progress & leaderboard) and Phase 3 (Management portal).
+1. Apply `supabase/migrations/0004_public_summary_view.sql` in the Supabase SQL Editor.
+2. Confirm product-owner open items from `AGENTS.md` Section 24 (institution legal details, anonymous leaderboard presentation, donor merge workflow).
+3. Proceed to Phase 3 (Management portal: donor management, donation requests, donation entry, payment statuses, campaign management).
+
+## Session 2 — 2026-12-05 (Phase 2: Public Website)
+
+### Completed Work
+- Added `supabase/migrations/0004_public_summary_view.sql` (`public_overall_summary` view for verified total collection including general/anonymous verified donations, without PII).
+- Implemented `modules/public/formatting.ts` (integer-paise campaign progress percentage and INR formatting) and `modules/public/queries.ts` (SSR anon-client queries for `public_overall_summary`, `public_campaign_progress`, and `public_leaderboard`).
+- Built responsive public components (`components/public/PublicHeader.tsx`, `components/public/CampaignCard.tsx`, `components/public/LeaderboardTable.tsx`) and updated `app/(public)/page.tsx` to render live verified totals, active/completed campaigns, public contributor leaderboard, and Donate Now entry points.
+- Added unit tests in `tests/public-formatting.test.ts`.
