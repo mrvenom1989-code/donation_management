@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fcfaf7;
-  --foreground: #1c1917;
+  --background: #fffbf5;
+  --foreground: #291512;
+  --brand-crimson: #8b0000;
+  --brand-crimson-dark: #6b0000;
+  --brand-saffron: #ea580c;
+  --brand-gold: #d97706;
+  --brand-alpine: #1e3a8a;
 }
 
 body {

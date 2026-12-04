@@ -4,7 +4,8 @@ import { getPublicEnv } from "@/lib/env";
 
 const env = getPublicEnv();
 const siteName =
-  env.NEXT_PUBLIC_INSTITUTION_NAME || "Donation Management Platform";
+  env.NEXT_PUBLIC_INSTITUTION_NAME ||
+  "SANATAN HINDU SOCIETY OF SOUTHERN ALBERTA";
 
 export const metadata: Metadata = {
   title: siteName,
