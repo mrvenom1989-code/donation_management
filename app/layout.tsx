@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { getPublicEnv } from "@/lib/env";
+
+const env = getPublicEnv();
+const siteName =
+  env.NEXT_PUBLIC_INSTITUTION_NAME || "Donation Management Platform";
+
+export const metadata: Metadata = {
+  title: siteName,
+  description:
+    "Single-institution donation management, receipting, and financial transparency platform.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body className="min-h-screen antialiased">{children}</body>
+    </html>
+  );
+}
