@@ -10,6 +10,11 @@ export const metadata: Metadata = {
   title: siteName,
   description:
     "Single-institution donation management, receipting, and financial transparency platform.",
+  icons: {
+    icon: "/images/sanatan_nobgsmall.png",
+    shortcut: "/images/sanatan_nobgsmall.png",
+    apple: "/images/sanatan_nobgsmall.png",
+  },
 };
 
 export default function RootLayout({

@@ -6,7 +6,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 shadow-sm space-y-6">
         <div className="flex items-center gap-3">
           <img
-            src="/images/sanatan_nobgsmall.png"
+            src="/images/sanatan_nobg.png"
             alt="Institution logo"
             className="h-10 w-10 object-contain"
           />

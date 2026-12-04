@@ -11,7 +11,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
         <Link href="/" className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/sanatan_nobgsmall.png"
+            src="/images/sanatan_nobg.png"
             alt="Institution logo"
             className="h-10 w-10 object-contain"
           />
