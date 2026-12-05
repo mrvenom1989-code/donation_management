@@ -1,4 +1,4 @@
-import { formatInrFromPaise, parseInrToPaise } from "@/lib/utilities/money";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
 
 export interface PublicCampaignItem {
   id: string;
@@ -9,6 +9,7 @@ export interface PublicCampaignItem {
   verifiedAmount: string;
   verifiedFormatted: string;
   targetFormatted: string;
+  remainingFormatted: string;
   progressPercent: number;
   contributorCount: number;
   startDate: string | null;
@@ -23,26 +24,48 @@ export interface PublicLeaderboardItem {
   publicDonationCount: number;
 }
 
-export interface PublicOverallStats {
-  totalVerifiedFormatted: string;
-  totalVerifiedDonations: number;
-  activeCampaignCount: number;
+export interface PublicEventAlbumItem {
+  id: string;
+  eventId: string;
+  title: string;
+  description: string | null;
+  photoUrls: string[];
+  displayOrder: number;
 }
 
-/**
- * Computes campaign progress percentage (0-100, capped at 100 for bar width,
- * or exact integer percent) using integer paise to avoid floating-point drift.
- */
+export interface PublicEventItem {
+  id: string;
+  title: string;
+  slug: string;
+  eventDate: string;
+  location: string | null;
+  summary: string | null;
+  description: string;
+  photoUrls: string[];
+  albumCount?: number;
+  totalPhotoCount?: number;
+}
+
 export function computeCampaignProgressPercent(
   verifiedAmount: string | number,
   targetAmount: string | number
 ): number {
-  const verifiedPaise = parseInrToPaise(verifiedAmount);
-  const targetPaise = parseInrToPaise(targetAmount);
-  if (targetPaise <= 0) return 0;
-  return Math.min(100, Math.floor((verifiedPaise * 100) / targetPaise));
+  const verifiedCents = parseAmountToCents(verifiedAmount);
+  const targetCents = parseAmountToCents(targetAmount);
+  if (targetCents <= 0) return 0;
+  return Math.min(100, Math.floor((verifiedCents * 100) / targetCents));
 }
 
-export function formatPublicInr(amount: string | number): string {
-  return formatInrFromPaise(parseInrToPaise(amount));
+export function computeRemainingFormatted(
+  verifiedAmount: string | number,
+  targetAmount: string | number
+): string {
+  const verifiedCents = parseAmountToCents(verifiedAmount);
+  const targetCents = parseAmountToCents(targetAmount);
+  const remainingCents = Math.max(0, targetCents - verifiedCents);
+  return formatCadFromCents(remainingCents);
+}
+
+export function formatPublicDollars(amount: string | number): string {
+  return formatCadFromCents(parseAmountToCents(amount));
 }

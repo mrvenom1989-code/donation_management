@@ -1,11 +1,11 @@
-export const DEFAULT_DISPLAY_TIMEZONE = "Asia/Kolkata";
+export const DEFAULT_DISPLAY_TIMEZONE = "America/Edmonton";
 
-export function formatDateTimeIst(
+export function formatDateTimeMountain(
   isoUtc: string | Date,
   timeZone: string = DEFAULT_DISPLAY_TIMEZONE
 ): string {
   const date = typeof isoUtc === "string" ? new Date(isoUtc) : isoUtc;
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "short",
@@ -16,13 +16,13 @@ export function formatDateTimeIst(
   }).format(date);
 }
 
-export function formatDateIst(
+export function formatDateMountain(
   isoDateOrUtc: string | Date,
   timeZone: string = DEFAULT_DISPLAY_TIMEZONE
 ): string {
   const date =
     typeof isoDateOrUtc === "string" ? new Date(isoDateOrUtc) : isoDateOrUtc;
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "short",

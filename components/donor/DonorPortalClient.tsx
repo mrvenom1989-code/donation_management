@@ -1,0 +1,460 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Donor } from "@/types/domain";
+
+interface ActiveCampaignOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+interface DonorRequestRow {
+  id: string;
+  requested_amount: string;
+  is_anonymous_requested: boolean;
+  status: string;
+  notes: string | null;
+  created_at: string;
+  campaigns?: { name: string } | null;
+}
+
+interface DonorDonationRow {
+  id: string;
+  amount: string;
+  donation_date: string;
+  payment_method: string;
+  payment_status: string;
+  is_anonymous: boolean;
+  campaigns?: { name: string } | null;
+  receipts?: Array<{
+    id: string;
+    receipt_number: number;
+    status: "issued" | "cancelled";
+    issue_date: string;
+  }>;
+}
+
+export function DonorPortalClient() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialCampaignSlug = searchParams.get("campaign") ?? "";
+
+  const [donor, setDonor] = useState<Donor | null>(null);
+  const [requests, setRequests] = useState<DonorRequestRow[]>([]);
+  const [donations, setDonations] = useState<DonorDonationRow[]>([]);
+  const [campaigns, setCampaigns] = useState<ActiveCampaignOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  // Donate Now Request state
+  const [amount, setAmount] = useState("");
+  const [campaignId, setCampaignId] = useState("");
+  const [isAnon, setIsAnon] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [submittingReq, setSubmittingReq] = useState(false);
+
+  // Profile edit state
+  const [fullName, setFullName] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [postalAddress, setPostalAddress] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const loadPortal = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const res = await fetch("/api/donor/me");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Unable to load your donor portal.");
+      setLoading(false);
+      return;
+    }
+
+    const d = json.donor as Donor;
+    const campList = (json.campaigns ?? []) as ActiveCampaignOption[];
+    setDonor(d);
+    setRequests(json.requests ?? []);
+    setDonations(json.donations ?? []);
+    setCampaigns(campList);
+
+    setFullName(d.full_name);
+    setMobileNumber(d.mobile_number);
+    setPostalAddress(d.postal_address ?? "");
+
+    if (initialCampaignSlug) {
+      const match = campList.find((c) => c.slug === initialCampaignSlug);
+      if (match) setCampaignId(match.id);
+    }
+
+    setLoading(false);
+  }, [initialCampaignSlug]);
+
+  useEffect(() => {
+    void loadPortal();
+  }, [loadPortal]);
+
+  async function handleSubmitRequest(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmittingReq(true);
+    setError(null);
+    setMessage(null);
+
+    const res = await fetch("/api/donor/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requested_amount: amount,
+        campaign_id:
+          campaignId && campaignId !== "general" ? campaignId : null,
+        is_anonymous_requested: isAnon,
+        notes: notes || null,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setSubmittingReq(false);
+
+    if (!res.ok) {
+      setError(json.error || "Failed to submit donation request.");
+      return;
+    }
+
+    setMessage(
+      "Donation request submitted. Our committee will contact you to arrange payment."
+    );
+    setAmount("");
+    setCampaignId("");
+    setNotes("");
+    setIsAnon(false);
+    await loadPortal();
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setError(null);
+    setMessage(null);
+
+    const res = await fetch("/api/donor/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        full_name: fullName,
+        mobile_number: mobileNumber,
+        postal_address: postalAddress || null,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setSavingProfile(false);
+
+    if (!res.ok) {
+      setError(json.error || "Failed to update profile.");
+      return;
+    }
+    setMessage("Your profile details have been updated.");
+    await loadPortal();
+  }
+
+  async function handleSignOut() {
+    await fetch("/api/donor/auth/logout", { method: "POST" }).catch(() => {});
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    router.push("/login?mode=donor&redirectTo=/donor");
+    router.refresh();
+  }
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-amber-200/80 bg-white p-8 text-sm text-stone-500">
+        Loading your Donor Portal...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">
+            Welcome, {donor?.full_name ?? "Donor"}
+          </h1>
+          <p className="text-xs text-stone-500">
+            Donor ID:{" "}
+            <span className="font-mono font-semibold text-[#8B0000]">
+              {donor?.donor_code}
+            </span>{" "}
+            &middot; {donor?.email}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleSignOut()}
+          className="rounded-lg border border-stone-300 px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+        >
+          Sign Out
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+      {message && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {message}
+        </div>
+      )}
+
+      {/* Donate Now Form */}
+      <form
+        onSubmit={handleSubmitRequest}
+        className="rounded-2xl border border-amber-200/80 border-t-2 border-t-[#EA580C] bg-white p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div>
+          <h2 className="text-lg font-bold text-stone-900">
+            Donate Now (Submit Donation Request)
+          </h2>
+          <p className="text-xs text-stone-500">
+            Submitting a request notifies our committee to coordinate payment.
+            Requests do not count as collected funds until payment is received
+            and verified.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Amount ($) *
+            </label>
+            <input
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="101.00"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Campaign / Purpose *
+            </label>
+            <select
+              required
+              value={campaignId}
+              onChange={(e) => setCampaignId(e.target.value)}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            >
+              <option value="" disabled>
+                -- Select Campaign / Purpose --
+              </option>
+              <option value="general">General Donation</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-stone-700 mb-1">
+            Notes / Preferred Contact Time (Optional)
+          </label>
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g., Would like to send via e-Transfer..."
+            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+          />
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700">
+          <input
+            type="checkbox"
+            checked={isAnon}
+            onChange={(e) => setIsAnon(e.target.checked)}
+          />
+          Keep my name anonymous on public pages and leaderboard
+        </label>
+
+        <div>
+          <button
+            type="submit"
+            disabled={submittingReq}
+            className="w-full sm:w-auto rounded-lg bg-[#EA580C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+          >
+            {submittingReq ? "Submitting..." : "Submit Donation Request"}
+          </button>
+        </div>
+      </form>
+
+      {/* Own Donation History & Receipts */}
+      <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <h2 className="text-lg font-bold text-stone-900">
+          My Donation History &amp; Receipts
+        </h2>
+        {donations.length === 0 ? (
+          <p className="text-sm text-stone-500">
+            No recorded donations linked to your profile yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-stone-200 text-sm">
+              <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase text-stone-600">
+                <tr>
+                  <th className="px-3 py-2.5">Date</th>
+                  <th className="px-3 py-2.5">Campaign</th>
+                  <th className="px-3 py-2.5">Method</th>
+                  <th className="px-3 py-2.5 text-right">Amount</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5 text-right">Receipt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {donations.map((dn) => {
+                  const issuedReceipt = dn.receipts?.find(
+                    (r) => r.status === "issued"
+                  );
+                  return (
+                    <tr key={dn.id}>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-xs text-stone-600">
+                        {dn.donation_date}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {dn.campaigns?.name ?? "General Donation"}
+                        {dn.is_anonymous && (
+                          <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-600">
+                            Anonymous Publicly
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs uppercase text-stone-600">
+                        {dn.payment_method.replace("_", " ")}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                        ${dn.amount}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
+                            dn.payment_status === "verified"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : dn.payment_status === "pending"
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-red-50 text-red-800"
+                          }`}
+                        >
+                          {dn.payment_status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        {issuedReceipt ? (
+                          <a
+                            href={`/api/donor/receipts/${issuedReceipt.id}/pdf`}
+                            className="inline-block rounded bg-[#8B0000] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#6B0000]"
+                          >
+                            Receipt #{issuedReceipt.receipt_number}
+                          </a>
+                        ) : (
+                          <span className="text-xs text-stone-400">
+                            Not issued
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Own Donation Requests */}
+      {requests.length > 0 && (
+        <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-3">
+          <h2 className="text-lg font-bold text-stone-900">
+            My Donation Requests
+          </h2>
+          <div className="divide-y divide-stone-100 text-sm">
+            {requests.map((r) => (
+              <div
+                key={r.id}
+                className="py-3 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div>
+                  <p className="font-semibold text-stone-900">
+                    ${r.requested_amount} &mdash;{" "}
+                    {r.campaigns?.name ?? "General Donation"}
+                  </p>
+                  {r.notes && (
+                    <p className="text-xs text-stone-500">{r.notes}</p>
+                  )}
+                </div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-amber-900">
+                  {r.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Personal Profile Editor */}
+      <form
+        onSubmit={handleSaveProfile}
+        className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <h2 className="text-lg font-bold text-stone-900">My Profile</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Full Name *
+            </label>
+            <input
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Mobile Number *
+            </label>
+            <input
+              required
+              value={mobileNumber}
+              onChange={(e) => setMobileNumber(e.target.value)}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Postal Address *
+            </label>
+            <input
+              required
+              value={postalAddress}
+              onChange={(e) => setPostalAddress(e.target.value)}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={savingProfile}
+          className="w-full sm:w-auto rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+        >
+          {savingProfile ? "Saving..." : "Save Profile"}
+        </button>
+      </form>
+    </div>
+  );
+}

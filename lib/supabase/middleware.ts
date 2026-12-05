@@ -12,6 +12,29 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  const pathname = request.nextUrl.pathname;
+
+  // API routes enforce their own auth/RBAC; skip redundant middleware getUser() roundtrips.
+  if (pathname.startsWith("/api/")) {
+    return supabaseResponse;
+  }
+
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+  const hasDonorCookie = Boolean(
+    request.cookies.get("shssa_donor_session")?.value
+  );
+
+  // Public pages without an active Supabase session cookie don't need a remote auth check.
+  if (
+    !hasAuthCookie &&
+    !pathname.startsWith("/admin") &&
+    !pathname.startsWith("/donor")
+  ) {
+    return supabaseResponse;
+  }
+
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
@@ -33,14 +56,18 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const isProtectedRoute =
-    pathname.startsWith("/admin") || pathname.startsWith("/donor");
-
-  if (isProtectedRoute && !user) {
+  if (pathname.startsWith("/admin") && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("redirectTo", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  if (pathname.startsWith("/donor") && !hasDonorCookie && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("redirectTo", pathname);
+    loginUrl.searchParams.set("mode", "donor");
     return NextResponse.redirect(loginUrl);
   }
 

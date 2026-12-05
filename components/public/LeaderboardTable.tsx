@@ -17,7 +17,7 @@ export function LeaderboardTable({ entries }: LeaderboardTableProps) {
     <div className="overflow-hidden rounded-xl border border-amber-200/80 bg-white shadow-sm">
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-amber-100 text-sm">
-          <thead className="bg-[#7F1D1D] text-left text-xs font-semibold uppercase tracking-wide text-amber-100">
+          <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase tracking-wide text-stone-700 border-b border-amber-200/80">
             <tr>
               <th scope="col" className="px-4 py-3.5 w-16">
                 Rank
@@ -39,16 +39,16 @@ export function LeaderboardTable({ entries }: LeaderboardTableProps) {
                 key={`${entry.rank}-${entry.displayName}`}
                 className="hover:bg-amber-50/40 transition-colors"
               >
-                <td className="px-4 py-3.5 font-bold text-[#EA580C]">
+                <td className="px-3 sm:px-4 py-3.5 font-bold text-[#EA580C] whitespace-nowrap">
                   #{entry.rank}
                 </td>
-                <td className="px-4 py-3.5 font-semibold text-stone-900">
+                <td className="px-3 sm:px-4 py-3.5 font-semibold text-stone-900">
                   {entry.displayName}
                 </td>
-                <td className="px-4 py-3.5 text-right text-stone-600">
+                <td className="px-3 sm:px-4 py-3.5 text-right text-stone-600 whitespace-nowrap">
                   {entry.publicDonationCount}
                 </td>
-                <td className="px-4 py-3.5 text-right font-bold text-[#7F1D1D]">
+                <td className="px-3 sm:px-4 py-3.5 text-right font-bold text-[#7F1D1D] whitespace-nowrap">
                   {entry.lifetimeFormatted}
                 </td>
               </tr>

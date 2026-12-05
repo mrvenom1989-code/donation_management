@@ -1,6 +1,6 @@
 import {
-  formatInrFromPaise,
-  parseInrToPaise,
+  formatCadFromCents,
+  parseAmountToCents,
 } from "@/lib/utilities/money";
 import type { DonationRecord, PaymentStatus } from "@/types/domain";
 
@@ -65,15 +65,15 @@ export function summarizeDonations(
 
   for (const d of donations) {
     if (d.is_deleted) continue;
-    const paise = parseInrToPaise(d.amount);
+    const cents = parseAmountToCents(d.amount);
     switch (d.payment_status) {
       case "verified":
         verifiedCount += 1;
-        verifiedTotalPaise += paise;
+        verifiedTotalPaise += cents;
         break;
       case "pending":
         pendingCount += 1;
-        pendingTotalPaise += paise;
+        pendingTotalPaise += cents;
         break;
       case "failed":
         failedCount += 1;
@@ -87,7 +87,7 @@ export function summarizeDonations(
   return {
     verifiedCount,
     verifiedTotalPaise,
-    verifiedTotalFormatted: formatInrFromPaise(verifiedTotalPaise),
+    verifiedTotalFormatted: formatCadFromCents(verifiedTotalPaise),
     pendingCount,
     pendingTotalPaise,
     failedCount,
@@ -133,7 +133,7 @@ export function buildPublicLeaderboard(
       count: 0,
       displayName,
     };
-    current.paise += parseInrToPaise(d.amount);
+    current.paise += parseAmountToCents(d.amount);
     current.count += 1;
     totals.set(d.donor_id, current);
   }
@@ -143,7 +143,7 @@ export function buildPublicLeaderboard(
       donorId,
       displayName: entry.displayName,
       totalPaise: entry.paise,
-      totalFormatted: formatInrFromPaise(entry.paise),
+      totalFormatted: formatCadFromCents(entry.paise),
       publicDonationCount: entry.count,
     }))
     .sort((a, b) => b.totalPaise - a.totalPaise);

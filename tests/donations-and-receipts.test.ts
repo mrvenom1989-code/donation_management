@@ -22,7 +22,7 @@ describe("Donation financial & visibility rules", () => {
 
     expect(summary.verifiedCount).toBe(2);
     expect(summary.verifiedTotalPaise).toBe(150000);
-    expect(summary.verifiedTotalFormatted).toBe("₹1,500.00");
+    expect(summary.verifiedTotalFormatted).toBe("$1,500.00");
     expect(summary.pendingCount).toBe(1);
     expect(summary.pendingTotalPaise).toBe(200000);
   });

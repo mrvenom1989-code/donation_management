@@ -24,3 +24,67 @@
 - Implemented `modules/public/formatting.ts` (integer-paise campaign progress percentage and INR formatting) and `modules/public/queries.ts` (SSR anon-client queries for `public_overall_summary`, `public_campaign_progress`, and `public_leaderboard`).
 - Built responsive public components (`components/public/PublicHeader.tsx`, `components/public/CampaignCard.tsx`, `components/public/LeaderboardTable.tsx`) and updated `app/(public)/page.tsx` to render live verified totals, active/completed campaigns, public contributor leaderboard, and Donate Now entry points.
 - Added unit tests in `tests/public-formatting.test.ts`.
+
+## Session 3 — 2026-12-05 (Southern Alberta CAD/Mountain Time, Event Albums, & Phase 3 Management Portal)
+
+### Completed Work
+- Switched currency to CAD (`$`) with integer-cent arithmetic (`lib/utilities/money.ts`) and timezone to `America/Edmonton` (`lib/utilities/datetime.ts`, `.env.local`, `.env.example`, `lib/env.ts`).
+- Incorporated official institution details (`1500 Sixmileway South, Lethbridge, Alberta T1K 8G2`, `sanatanlethbridge@gmail.com`, `516171758 RR0001`) via `lib/institution.ts` and `components/public/PublicFooter.tsx`.
+- Added Ayodhya Ram Mandir hero image (`public/images/ayodhya-ram-mandir-hero.jpg`), emblem-inspired subtle palette, segmented milestone progress bars (`CampaignProgressBar.tsx`), campaign details modal (`CampaignModal.tsx`), Active/Past campaign tabs (`CampaignGrid.tsx`), and responsive mobile menu (`PublicHeader.tsx`).
+- Added `community_events` (`0005_community_events.sql`) and `event_albums` (`0006_event_albums.sql`) with public gallery `/events`, `/events/[slug]` lightbox (`AlbumGalleryViewer.tsx`), and admin managers (`/admin/events`, `/admin/events/[id]`, `/admin/campaigns`).
+- Implemented Phase 3 Management Portal:
+  - Working Supabase Auth sign-in (`/login`) and shared `AdminTopBar` with sign-out.
+  - Donor Management (`/admin/donors`, `/api/admin/donors`, `/api/admin/donors/[id]`): search by name/mobile/email/`donor_code`, duplicate detection (`409` warning), offline donor creation, audit logging, and Super Admin / Admin soft-delete & restore.
+  - Donations & Requests (`/admin/donations`, `/api/admin/donations`, `/api/admin/donations/[id]`, `/api/admin/donation-requests/[id]`): record pending donations, convert requests, verify/fail/reverse payments with mandatory reasons and audit logs, and display distinct Verified vs. Pending vs. Failed vs. Reversed totals.
+
+### Next Steps
+1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
+2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
+
+## Session 7 — 2026-12-06 (UX Refinements, Donor OTP Auth, Reporting Hub & Performance)
+
+### Completed Work
+- **Dashboard & Analytics**: Removed redundant KPI/chart clutter from `/admin/page.tsx` and refined `AdminAnalyticsSection.tsx` charts (`h-44`, `maxBarSize={40}`, rounded bars, subtle hover cursor).
+- **Donor OTP Portal Auth (`0009_donor_otp_and_donation_edits.sql`)**: Added standalone donor OTP email verification via Gmail SMTP (`shssa_donor_session` cookie) + password login without requiring Supabase Auth user creation for donors (`/api/donor/auth/*`, `/register`, `/login`).
+- **Donations, Requests & Official Receipts (`/admin/donations`)**:
+  - Modal-based Create / View / Edit workflow with inline `+ New Donor` creation, mandatory Campaign / Purpose selection (`default ""`), CRA `Advantage Received` & `Eligible Amount` preview (`0010_donation_advantage_amount.sql`), and Cash auto-defaulting to `verified`.
+  - Read-only **View** mode with per-donation **Audit Trail** (`/api/admin/donations/[id]/audit`), **Proof & Supporting Documents**, **Download PDF / Download Duplicate Copy**, **Created / Last Updated (MT)** timestamps, and an **Edit** switch.
+  - Forward status progression (`pending` → `verified`) unlocked without justification; financial overrides (`verified` → `pending`/`failed`, or editing `donor_id`/`amount`/`advantage_amount` on verified/receipted donations) locked behind confirmation + mandatory reason for Admin/Super Admin.
+  - Table list view cleaned up: **Receipt #** (without `#` prefix) as the first column, search bar by receipt # or donor name, `PDF`/`Email`/`Cancel`/`Issue Receipt` moved into `Actions`, and `Dup`/`Proof` moved into the View/Edit modal.
+- **Google Drive Events & CRUD**: Added edit and soft-delete for Past Community Events and photos with Google Drive storage support (`GOOGLE_DRIVE_EVENTS_FOLDER_ID`).
+- **Interactive Reporting Hub (`/admin/reports`, `/api/admin/reports/export`)**: Added live in-page report preview & filtering alongside CSV/XLSX/PDF export; excluded soft-deleted `DNR-00001` Super Admin from Donor Register; replaced raw UUIDs with `DN-XXXXXXXX`, `donor_code`, `receipt_number`, and campaign `slug`; added Mountain Time `created_mt`/`updated_mt` and human-readable Audit Trail summaries.
+- **Performance Optimizations**:
+  - `lib/supabase/middleware.ts`: Skipped redundant `supabase.auth.getUser()` calls on `/api/*` routes and anonymous public page requests without `sb-` auth cookies.
+  - `app/admin/donations/page.tsx`: Split `loadReferenceData()` (mount-only) from `loadData()` (donations list only) so filter changes trigger 1 API call instead of 4.
+
+### Next Steps
+1. Review untracked `Receipt donation.pdf` at repo root (keep untracked/gitignored or remove before committing).
+2. Commit & push changes to GitHub when ready, then deploy to Vercel (`sanatanlethbridge.com`) with Supabase Auth redirect URLs and production env vars.
+
+## Session 6 — 2026-12-05 (Phase 7: Notifications, Private Supporting Documents & Privacy Policy)
+
+### Completed Work
+- Added `/privacy` (`app/(public)/privacy/page.tsx`) and footer link in `PublicFooter.tsx` for `sanatanlethbridge.com/privacy`.
+- Added `0008_donation_attachments_bucket.sql` (private `donation-attachments` storage bucket + staff RLS).
+- Built In-App Notifications (`/admin/notifications`, `/api/admin/notifications`) and linked `Alerts` in `AdminTopBar.tsx` and `/admin/page.tsx`.
+- Built Private Supporting-Document Attachments (`/api/admin/attachments`, `/api/admin/attachments/[id]/download`) and **Proof** modal in `/admin/donations`.
+
+## Session 5 — 2026-12-05 (Phase 6: Admin Dashboard Analytics & Export Centre)
+
+### Completed Work
+- Added `recharts` and `exceljs` for dashboard charts and `.xlsx` export generation.
+- Implemented `modules/reports/analytics.ts` (integer-cents KPIs for Verified Total, Today/Month in `America/Edmonton`, Unique Donors, Average, and distinct Pending/Failed/Reversed counts) + `/api/admin/dashboard` + `AdminAnalyticsSection.tsx` embedded on `/admin`.
+- Implemented `modules/reports/export-formats.ts` (CSV, XLSX, PDF) + `/api/admin/reports/export` (RBAC-enforced `report:export`, stable IDs, filters, and `report.exported` audit logging) + `/admin/reports` UI.
+- Added unit tests in `tests/reports-and-analytics.test.ts`.
+
+## Session 4 — 2026-12-05 (Phase 4 Receipts/Gmail/Drive & Phase 5 Donor Portal)
+
+### Completed Work
+- **Phase 4 (Receipts, Gmail, Google Drive & Approvals)**:
+  - Server-side CRA-compliant PDF generator (`modules/receipts/pdf.ts`) matching `Receipt donation.pdf` with SHSSA logo, `1001+` sequence, Advantage received, Eligible amount, Amount in words, and regulatory footer.
+  - Gmail SMTP manual email sending (`lib/integrations/gmail.ts`) and Google Drive OAuth2 PDF backup (`lib/integrations/google-drive.ts`), both verified live.
+  - Admin Signatory Settings (`0007_receipt_settings.sql`, `/api/admin/receipt-settings`, `/admin/receipts`) for editable Name, Title, and PNG/JPEG signature upload.
+  - Cancellation & approval workflow (`/api/admin/receipts/[id]/cancel`, `/api/admin/receipt-cancellations/[requestId]`) with mandatory donation-reversal prompt.
+- **Phase 5 (Donor Portal)**:
+  - Donor self-registration with email verification (`/register`) and secure email-verified offline profile linking (`modules/donors/link-profile.ts`).
+  - Donor Portal (`/donor`, `DonorPortalClient.tsx`) + APIs (`/api/donor/me`, `/api/donor/requests`, `/api/donor/receipts/[id]/pdf`) for Donate Now requests, own donation history (including anonymous donations), own receipt PDF downloads with IDOR check, and profile updates.

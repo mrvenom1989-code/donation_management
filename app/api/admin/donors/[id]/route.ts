@@ -1,0 +1,123 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { assertPermission } from "@/lib/permissions/rbac";
+import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
+
+const updateDonorSchema = z.object({
+  full_name: z.string().trim().min(2).max(160).optional(),
+  mobile_number: z.string().trim().min(7).max(30).optional(),
+  email: z.string().trim().email().max(200).optional(),
+  postal_address: z
+    .string()
+    .trim()
+    .min(5, "Postal address is required for official receipts.")
+    .max(500)
+    .optional(),
+  soft_delete: z.boolean().optional(),
+  restore: z.boolean().optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuthenticatedPermission("donor:update");
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const body = await request.json().catch(() => null);
+  const parsed = updateDonorSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const input = parsed.data;
+
+  try {
+    if (input.soft_delete) {
+      assertPermission(auth.actor.role, "donor:soft_delete");
+    }
+    if (input.restore) {
+      assertPermission(auth.actor.role, "donor:restore");
+    }
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Forbidden." },
+      { status: 403 }
+    );
+  }
+
+  if (input.soft_delete && (!input.reason || !input.reason.trim())) {
+    return NextResponse.json(
+      { error: "A deletion reason is required for soft deletion." },
+      { status: 400 }
+    );
+  }
+
+  const { data: existing, error: fetchError } = await auth.supabase
+    .from("donors")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (fetchError || !existing) {
+    return NextResponse.json({ error: "Donor not found." }, { status: 404 });
+  }
+
+  const updates: Record<string, unknown> = {
+    updated_by: auth.actor.userId,
+  };
+  if (input.full_name !== undefined) updates.full_name = input.full_name;
+  if (input.mobile_number !== undefined) {
+    updates.mobile_number = input.mobile_number.replace(/\s+/g, "");
+  }
+  if (input.email !== undefined) updates.email = input.email.toLowerCase();
+  if (input.postal_address !== undefined) {
+    updates.postal_address = input.postal_address || null;
+  }
+
+  let action = "donor.updated";
+  if (input.soft_delete) {
+    action = "donor.soft_deleted";
+    updates.is_deleted = true;
+    updates.deleted_at = new Date().toISOString();
+    updates.deleted_by = auth.actor.userId;
+    updates.deletion_reason = input.reason;
+  } else if (input.restore) {
+    action = "donor.restored";
+    updates.is_deleted = false;
+    updates.deleted_at = null;
+    updates.deleted_by = null;
+    updates.deletion_reason = null;
+  }
+
+  const { data: updated, error: updateError } = await auth.supabase
+    .from("donors")
+    .update(updates)
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (updateError) {
+    return NextResponse.json({ error: updateError.message }, { status: 400 });
+  }
+
+  await auth.supabase.from("audit_logs").insert({
+    actor_id: auth.actor.userId,
+    actor_role: auth.actor.role,
+    action,
+    entity_type: "donor",
+    entity_id: id,
+    previous_values: existing,
+    new_values: updated,
+    reason: input.reason ?? null,
+  });
+
+  return NextResponse.json({ donor: updated });
+}

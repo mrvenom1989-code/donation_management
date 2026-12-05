@@ -1,16 +1,18 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   computeCampaignProgressPercent,
-  formatPublicInr,
+  computeRemainingFormatted,
+  formatPublicDollars,
   type PublicCampaignItem,
+  type PublicEventAlbumItem,
+  type PublicEventItem,
   type PublicLeaderboardItem,
-  type PublicOverallStats,
 } from "@/modules/public/formatting";
 
 export interface PublicHomeData {
-  stats: PublicOverallStats;
   campaigns: PublicCampaignItem[];
   leaderboard: PublicLeaderboardItem[];
+  eventsCount: number;
   isConfigured: boolean;
 }
 
@@ -21,48 +23,35 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
   ) {
     return {
       isConfigured: false,
-      stats: {
-        totalVerifiedFormatted: "₹0.00",
-        totalVerifiedDonations: 0,
-        activeCampaignCount: 0,
-      },
       campaigns: [],
       leaderboard: [],
+      eventsCount: 0,
     };
   }
 
   const supabase = await createSupabaseServerClient();
 
-  const [summaryRes, campaignsRes, leaderboardRes] = await Promise.all([
-    supabase
-      .from("public_overall_summary")
-      .select(
-        "total_verified_amount, total_verified_donations, active_campaign_count"
-      )
-      .maybeSingle(),
-    supabase
-      .from("public_campaign_progress")
-      .select(
-        "id, name, slug, description, target_amount, verified_amount, contributor_count, start_date, end_date, status"
-      )
-      .order("status", { ascending: true })
-      .order("name", { ascending: true }),
-    supabase
-      .from("public_leaderboard")
-      .select(
-        "donor_ref, display_name, lifetime_verified_public_amount, public_donation_count"
-      )
-      .limit(20),
-  ]);
-
-  const summaryRow = summaryRes.data;
-  const stats: PublicOverallStats = {
-    totalVerifiedFormatted: summaryRow
-      ? formatPublicInr(String(summaryRow.total_verified_amount ?? "0.00"))
-      : "₹0.00",
-    totalVerifiedDonations: Number(summaryRow?.total_verified_donations ?? 0),
-    activeCampaignCount: Number(summaryRow?.active_campaign_count ?? 0),
-  };
+  const [campaignsRes, leaderboardRes, eventsCountRes] =
+    await Promise.all([
+      supabase
+        .from("public_campaign_progress")
+        .select(
+          "id, name, slug, description, target_amount, verified_amount, contributor_count, start_date, end_date, status"
+        )
+        .order("status", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase
+        .from("public_leaderboard")
+        .select(
+          "donor_ref, display_name, lifetime_verified_public_amount, public_donation_count"
+        )
+        .limit(20),
+      supabase
+        .from("community_events")
+        .select("id", { count: "exact", head: true })
+        .eq("is_deleted", false)
+        .eq("is_published", true),
+    ]);
 
   const campaigns: PublicCampaignItem[] = (campaignsRes.data ?? []).map(
     (c) => {
@@ -75,8 +64,9 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
         description: c.description ? String(c.description) : null,
         targetAmount: target,
         verifiedAmount: verified,
-        verifiedFormatted: formatPublicInr(verified),
-        targetFormatted: formatPublicInr(target),
+        verifiedFormatted: formatPublicDollars(verified),
+        targetFormatted: formatPublicDollars(target),
+        remainingFormatted: computeRemainingFormatted(verified, target),
         progressPercent: computeCampaignProgressPercent(verified, target),
         contributorCount: Number(c.contributor_count ?? 0),
         startDate: c.start_date ? String(c.start_date) : null,
@@ -90,7 +80,7 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
     (row, idx) => ({
       rank: idx + 1,
       displayName: String(row.display_name),
-      lifetimeFormatted: formatPublicInr(
+      lifetimeFormatted: formatPublicDollars(
         String(row.lifetime_verified_public_amount ?? "0.00")
       ),
       publicDonationCount: Number(row.public_donation_count ?? 0),
@@ -99,8 +89,134 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
 
   return {
     isConfigured: true,
-    stats,
     campaigns,
     leaderboard,
+    eventsCount: eventsCountRes.count ?? 0,
+  };
+}
+
+export async function getAllPublicEvents(): Promise<PublicEventItem[]> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return [];
+  }
+  const supabase = await createSupabaseServerClient();
+  const [eventsRes, albumsRes] = await Promise.all([
+    supabase
+      .from("community_events")
+      .select(
+        "id, title, slug, event_date, location, summary, description, photo_urls"
+      )
+      .eq("is_deleted", false)
+      .eq("is_published", true)
+      .order("event_date", { ascending: false }),
+    supabase
+      .from("event_albums")
+      .select("id, event_id, photo_urls")
+      .eq("is_deleted", false)
+      .eq("is_published", true),
+  ]);
+
+  const albumsByEvent = new Map<
+    string,
+    { count: number; coverUrls: string[] }
+  >();
+  for (const a of albumsRes.data ?? []) {
+    const eid = String(a.event_id);
+    const urls = Array.isArray(a.photo_urls)
+      ? a.photo_urls.map((u) => String(u))
+      : [];
+    const current = albumsByEvent.get(eid) ?? { count: 0, coverUrls: [] };
+    current.count += 1;
+    current.coverUrls.push(...urls);
+    albumsByEvent.set(eid, current);
+  }
+
+  return (eventsRes.data ?? []).map((ev) => {
+    const id = String(ev.id);
+    const basePhotos = Array.isArray(ev.photo_urls)
+      ? ev.photo_urls.map((u) => String(u))
+      : [];
+    const albumInfo = albumsByEvent.get(id);
+    const mergedPhotos =
+      basePhotos.length > 0 ? basePhotos : (albumInfo?.coverUrls ?? []);
+
+    return {
+      id,
+      title: String(ev.title),
+      slug: String(ev.slug),
+      eventDate: String(ev.event_date),
+      location: ev.location ? String(ev.location) : null,
+      summary: ev.summary ? String(ev.summary) : null,
+      description: String(ev.description),
+      photoUrls: mergedPhotos,
+      albumCount: albumInfo?.count ?? 0,
+      totalPhotoCount: basePhotos.length + (albumInfo?.coverUrls.length ?? 0),
+    };
+  });
+}
+
+export async function getPublicEventBySlug(slug: string): Promise<{
+  event: PublicEventItem;
+  albums: PublicEventAlbumItem[];
+} | null> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return null;
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: ev } = await supabase
+    .from("community_events")
+    .select(
+      "id, title, slug, event_date, location, summary, description, photo_urls"
+    )
+    .eq("slug", slug)
+    .eq("is_deleted", false)
+    .eq("is_published", true)
+    .maybeSingle();
+
+  if (!ev) return null;
+
+  const { data: albumsData } = await supabase
+    .from("event_albums")
+    .select("id, event_id, title, description, photo_urls, display_order")
+    .eq("event_id", ev.id)
+    .eq("is_deleted", false)
+    .eq("is_published", true)
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  const albums: PublicEventAlbumItem[] = (albumsData ?? []).map((a) => ({
+    id: String(a.id),
+    eventId: String(a.event_id),
+    title: String(a.title),
+    description: a.description ? String(a.description) : null,
+    photoUrls: Array.isArray(a.photo_urls)
+      ? a.photo_urls.map((u) => String(u))
+      : [],
+    displayOrder: Number(a.display_order ?? 0),
+  }));
+
+  const basePhotos = Array.isArray(ev.photo_urls)
+    ? ev.photo_urls.map((u) => String(u))
+    : [];
+
+  return {
+    event: {
+      id: String(ev.id),
+      title: String(ev.title),
+      slug: String(ev.slug),
+      eventDate: String(ev.event_date),
+      location: ev.location ? String(ev.location) : null,
+      summary: ev.summary ? String(ev.summary) : null,
+      description: String(ev.description),
+      photoUrls: basePhotos,
+    },
+    albums,
   };
 }

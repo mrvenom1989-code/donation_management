@@ -4,7 +4,7 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().default("Asia/Kolkata"),
+  NEXT_PUBLIC_DEFAULT_TIMEZONE: z.string().default("America/Edmonton"),
   NEXT_PUBLIC_INSTITUTION_NAME: z.string().default(""),
   NEXT_PUBLIC_INSTITUTION_SHORT_NAME: z.string().default(""),
 });
@@ -19,7 +19,7 @@ export function getPublicEnv() {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
     NEXT_PUBLIC_DEFAULT_TIMEZONE:
-      process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE ?? "Asia/Kolkata",
+      process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE ?? "America/Edmonton",
     NEXT_PUBLIC_INSTITUTION_NAME:
       process.env.NEXT_PUBLIC_INSTITUTION_NAME ?? "",
     NEXT_PUBLIC_INSTITUTION_SHORT_NAME:
