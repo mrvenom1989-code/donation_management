@@ -14,6 +14,9 @@
 - **Supabase Migrations & RLS**:
   - Role helper functions in `0002_rls_and_functions.sql` are `current_user_role()`, `is_operational_staff()`, `is_admin_or_super()`, and `is_audit_reader()` (there is no `is_staff()` function).
   - Always include explicit `GRANT SELECT, INSERT, UPDATE ON public.<table> TO authenticated;` (and `GRANT USAGE, SELECT ON SEQUENCE ... TO authenticated;` + `GRANT ALL PRIVILEGES ... TO service_role;`) on new tables/sequences to prevent `permission denied for table` errors.
+  - Any table queried with Supabase `.upsert()` requires **both** `INSERT` and `UPDATE` table `GRANT`s and RLS policies (`FOR INSERT` + `FOR UPDATE`), even when updating an existing row.
 - **UI & Performance**:
   - Never nest `<form>` elements inside a modal `<form>` (use `type="button"` handlers for sub-actions like proof upload).
   - Keep `middleware.ts` from calling `supabase.auth.getUser()` on `/api/*` routes or anonymous public requests without `sb-` cookies, as API routes already validate auth/RBAC.
+  - After client-side `supabase.auth.signInWithPassword()` or cookie-based login, use `window.location.assign(...)` rather than `router.push()` + `router.refresh()` to prevent RSC cookie races that can leave the login button stuck on `"Signing In..."`.
+  - For uploaded signature photos, browser `<canvas>` background removal + tight cropping (`cleanSignatureImageToPng`) produces crisp transparent PNGs for `pdf-lib` without extra server dependencies.

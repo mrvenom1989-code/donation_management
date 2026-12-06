@@ -41,6 +41,21 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 9 — 2026-12-07 (White Theme, President & Treasurer Signatories, Leaderboard/Recent Donors & Auth Fixes)
+
+### Completed Work
+- **White Theme**: Updated all public, donor, auth, and admin pages from `#FFFBF5` to crisp `bg-white` with subtle `bg-stone-50/70` inner cards.
+- **Dual Receipt Signatories (`0012_dual_receipt_signatories.sql`)**:
+  - Added `President` and `Treasurer` authorized signature columns (`secretary_*` / `treasurer_*` with `'President'` default) and `INSERT` RLS + `GRANT SELECT, INSERT, UPDATE` on `receipt_settings`.
+  - Updated `/api/admin/receipt-settings`, `/admin/donations` Signatory Settings, `load-receipt-pdf.ts`, and `modules/receipts/pdf.ts` (`sigH = 92`, `scaleToFit(145, 38)`) to print both signatures side-by-side.
+  - Added `cleanSignatureImageToPng()` in `/admin/donations` to strip grey paper backgrounds to transparent PNG and tightly crop signatures on upload.
+- **Public Leaderboard & Recent Donors**:
+  - Added `public_recent_donations` view (`0012_dual_receipt_signatories.sql`) and `RecentDonorsList.tsx` (`lg:col-span-1`) beside `LeaderboardTable.tsx` (`lg:col-span-2`, top 10 contributors with `#1`–`#3` rank badges).
+- **Security & Auth Fixes**:
+  - Restricted per-donation and per-expense `/audit` routes and modal Audit Trail panels to `audit:read` (`super_admin`, `administrator`, `auditor`), hiding them from `donation_manager`.
+  - Disabled browser autofill (`autoComplete="off"` / `"new-password"`) on `/admin/users` Create Staff Login.
+  - Updated `/login` to use `window.location.assign(...)` after sign-in so Supabase SSR cookies are sent cleanly on redirect.
+
 ## Session 8 — 2026-12-06 (Expenses & Fund Utilization, User Management Cleanup & Vercel/Cloudflare Setup)
 
 ### Completed Work
