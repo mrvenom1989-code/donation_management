@@ -16,6 +16,7 @@ const querySchema = z.object({
     "donor_register",
     "receipt_register",
     "campaign_report",
+    "expense_register",
     "financial_summary",
     "audit_trail",
     "pending_donations",
@@ -272,6 +273,46 @@ export async function GET(request: Request) {
       { category: "Failed", count: s.failedCount, total: "Excluded" },
       { category: "Reversed", count: s.reversedCount, total: "Excluded" },
     ];
+  } else if (type === "expense_register") {
+    title = "Expense & Utilization Register";
+    columns = [
+      { key: "expense_code", header: "Expense Code", width: 14 },
+      { key: "expense_date", header: "Expense Date", width: 14 },
+      { key: "category", header: "Category", width: 22 },
+      { key: "purpose", header: "Purpose", width: 32 },
+      { key: "vendor_name", header: "Vendor / Payee", width: 20 },
+      { key: "campaign", header: "Campaign / Fund", width: 22 },
+      { key: "amount", header: "Amount ($)", width: 14 },
+      { key: "payment_method", header: "Method", width: 16 },
+      { key: "created_mt", header: "Created (MT)", width: 22 },
+      { key: "updated_mt", header: "Updated (MT)", width: 22 },
+    ];
+    let q = auth.supabase
+      .from("expenses")
+      .select(
+        "expense_code, expense_date, category, purpose, vendor_name, amount, payment_method, created_at, updated_at, campaigns(name)"
+      )
+      .eq("is_deleted", false)
+      .order("expense_date", { ascending: false });
+    if (startDate) q = q.gte("expense_date", startDate);
+    if (endDate) q = q.lte("expense_date", endDate);
+    if (paymentMethod) q = q.eq("payment_method", paymentMethod);
+    const { data } = await q;
+    rows = (data ?? []).map((e) => {
+      const camp = Array.isArray(e.campaigns) ? e.campaigns[0] : e.campaigns;
+      return {
+        expense_code: e.expense_code,
+        expense_date: e.expense_date,
+        category: e.category,
+        purpose: e.purpose,
+        vendor_name: e.vendor_name ?? "",
+        campaign: camp?.name ?? "General / Unassigned",
+        amount: e.amount,
+        payment_method: e.payment_method,
+        created_mt: formatDateTimeMountain(e.created_at),
+        updated_mt: formatDateTimeMountain(e.updated_at),
+      };
+    });
   } else if (type === "audit_trail") {
     title = "Audit Trail";
     columns = [

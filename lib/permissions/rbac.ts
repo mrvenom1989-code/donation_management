@@ -15,6 +15,11 @@ export type PermissionAction =
   | "donation_request:manage"
   | "campaign:read_all"
   | "campaign:manage"
+  | "expense:read_all"
+  | "expense:create"
+  | "expense:update"
+  | "expense:soft_delete"
+  | "expense:restore"
   | "receipt:issue"
   | "receipt:send_email"
   | "receipt:issue_duplicate"
@@ -43,6 +48,11 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation_request:manage",
     "campaign:read_all",
     "campaign:manage",
+    "expense:read_all",
+    "expense:create",
+    "expense:update",
+    "expense:soft_delete",
+    "expense:restore",
     "receipt:issue",
     "receipt:send_email",
     "receipt:issue_duplicate",
@@ -70,6 +80,11 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation_request:manage",
     "campaign:read_all",
     "campaign:manage",
+    "expense:read_all",
+    "expense:create",
+    "expense:update",
+    "expense:soft_delete",
+    "expense:restore",
     "receipt:issue",
     "receipt:send_email",
     "receipt:issue_duplicate",
@@ -92,6 +107,9 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation_request:read_all",
     "donation_request:manage",
     "campaign:read_all",
+    "expense:read_all",
+    "expense:create",
+    "expense:update",
     "receipt:issue",
     "receipt:send_email",
     "receipt:issue_duplicate",
@@ -102,6 +120,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation:read_all",
     "donation_request:read_all",
     "campaign:read_all",
+    "expense:read_all",
     "audit:read",
     "report:export",
   ]),

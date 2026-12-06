@@ -54,6 +54,22 @@ export default function AdminPortalPage() {
           </Link>
 
           <Link
+            href="/admin/expenses"
+            className="rounded-xl border border-amber-200/80 border-t-2 border-t-[#8B0000] bg-white p-6 shadow-sm hover:shadow-md transition-shadow block"
+          >
+            <h2 className="text-lg font-bold text-stone-900">
+              Expenses &amp; Fund Utilization
+            </h2>
+            <p className="mt-1.5 text-sm text-stone-600">
+              Record operational and campaign expenses, attach bills/proof, and
+              review fund utilization separately from donation receipts.
+            </p>
+            <span className="mt-4 inline-block text-xs font-semibold text-[#8B0000]">
+              Manage Expenses &rarr;
+            </span>
+          </Link>
+
+          <Link
             href="/admin/campaigns"
             className="rounded-xl border border-amber-200/80 border-t-2 border-t-[#EA580C] bg-white p-6 shadow-sm hover:shadow-md transition-shadow block"
           >

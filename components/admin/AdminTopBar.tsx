@@ -9,6 +9,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 const NAV_ITEMS = [
   ["/admin", "Dashboard"],
   ["/admin/donations", "Donations"],
+  ["/admin/expenses", "Expenses"],
   ["/admin/donors", "Donors"],
   ["/admin/campaigns", "Campaigns"],
   ["/admin/events", "Events"],

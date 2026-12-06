@@ -10,25 +10,34 @@ const ALLOWED_TYPES = new Set([
 ]);
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
-const donationIdSchema = z.string().uuid();
+const uuidSchema = z.string().uuid();
 
 export async function GET(request: Request) {
-  const auth = await requireAuthenticatedPermission("donation:read_all");
+  const { searchParams } = new URL(request.url);
+  const donationId = searchParams.get("donationId");
+  const expenseId = searchParams.get("expenseId");
+
+  const entityType = expenseId ? "expense" : "donation";
+  const rawId = expenseId ?? donationId;
+  const auth = await requireAuthenticatedPermission(
+    entityType === "expense" ? "expense:read_all" : "donation:read_all"
+  );
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const { searchParams } = new URL(request.url);
-  const donationId = searchParams.get("donationId");
-  const parsed = donationIdSchema.safeParse(donationId);
+  const parsed = uuidSchema.safeParse(rawId);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Valid donationId is required." }, { status: 400 });
+    return NextResponse.json(
+      { error: `Valid ${entityType}Id is required.` },
+      { status: 400 }
+    );
   }
 
   const { data, error } = await auth.supabase
     .from("attachments")
     .select("id, file_name, mime_type, file_size_bytes, created_at")
-    .eq("entity_type", "donation")
+    .eq("entity_type", entityType)
     .eq("entity_id", parsed.data)
     .eq("is_deleted", false)
     .order("created_at", { ascending: false });
@@ -41,11 +50,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAuthenticatedPermission("donation:update");
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   const formData = await request.formData().catch(() => null);
   if (!formData) {
     return NextResponse.json(
@@ -55,9 +59,23 @@ export async function POST(request: Request) {
   }
 
   const donationId = formData.get("donation_id");
-  const parsedId = donationIdSchema.safeParse(donationId);
+  const expenseId = formData.get("expense_id");
+  const entityType = expenseId ? "expense" : "donation";
+  const rawId = expenseId ?? donationId;
+
+  const auth = await requireAuthenticatedPermission(
+    entityType === "expense" ? "expense:update" : "donation:update"
+  );
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const parsedId = uuidSchema.safeParse(rawId);
   if (!parsedId.success) {
-    return NextResponse.json({ error: "Valid donation_id is required." }, { status: 400 });
+    return NextResponse.json(
+      { error: `Valid ${entityType}_id is required.` },
+      { status: 400 }
+    );
   }
 
   const file = formData.get("file");
@@ -78,7 +96,8 @@ export async function POST(request: Request) {
   }
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const storagePath = `donations/${parsedId.data}/${Date.now()}-${safeName}`;
+  const folder = entityType === "expense" ? "expenses" : "donations";
+  const storagePath = `${folder}/${parsedId.data}/${Date.now()}-${safeName}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   const { error: uploadErr } = await auth.supabase.storage
@@ -95,7 +114,7 @@ export async function POST(request: Request) {
   const { data: attachment, error: dbErr } = await auth.supabase
     .from("attachments")
     .insert({
-      entity_type: "donation",
+      entity_type: entityType,
       entity_id: parsedId.data,
       storage_bucket: "donation-attachments",
       storage_path: storagePath,
@@ -120,7 +139,8 @@ export async function POST(request: Request) {
     entity_type: "attachment",
     entity_id: attachment.id,
     new_values: {
-      donation_id: parsedId.data,
+      target_type: entityType,
+      target_id: parsedId.data,
       file_name: file.name,
       mime_type: file.type,
     },

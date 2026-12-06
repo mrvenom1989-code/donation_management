@@ -9,6 +9,7 @@ const REPORT_TYPES = [
   { value: "donor_register", label: "Donor Register" },
   { value: "receipt_register", label: "Receipt Register (Includes Cancelled)" },
   { value: "campaign_report", label: "Campaign Collection Report" },
+  { value: "expense_register", label: "Expense & Utilization Register" },
   { value: "financial_summary", label: "Financial Summary (Status Breakdown)" },
   { value: "pending_donations", label: "Pending Donations" },
   { value: "audit_trail", label: "Audit Trail" },
