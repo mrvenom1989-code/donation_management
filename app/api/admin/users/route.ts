@@ -14,7 +14,6 @@ const createUserSchema = z.object({
     "administrator",
     "donation_manager",
     "auditor",
-    "donor",
   ]),
 });
 
@@ -24,11 +23,18 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const { data, error } = await auth.supabase
+  let query = auth.supabase
     .from("profiles")
     .select("id, full_name, email, role, is_active, is_deleted, created_at")
     .eq("is_deleted", false)
+    .neq("role", "donor")
     .order("created_at", { ascending: false });
+
+  if (auth.actor.role !== "super_admin") {
+    query = query.neq("role", "super_admin");
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });

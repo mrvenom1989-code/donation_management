@@ -41,6 +41,16 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 8 — 2026-12-06 (Expenses & Fund Utilization, User Management Cleanup & Vercel/Cloudflare Setup)
+
+### Completed Work
+- **Expenses & Fund Utilization (`0011_expenses.sql`)**: Added `expenses` table (`EXP-00001` sequence), RBAC permissions (`expense:read_all`, `expense:create`, `expense:update`, `expense:soft_delete`, `expense:restore`), `modules/expenses/rules.ts` (integer-cents summaries & distinct campaign/general utilization), API routes (`/api/admin/expenses`, `/api/admin/expenses/[id]`, `/api/admin/expenses/[id]/audit`), extended `/api/admin/attachments` for optional expense proof uploads, `/admin/expenses` UI (including optional proof upload during Record New Expense), and `expense_register` in Reporting Hub.
+- **User Management Cleanup (`/admin/users`, `/api/admin/users`)**: Excluded `donor` accounts from User Management and hid `super_admin` accounts from non-Super Admin users.
+- **GitHub & Vercel Hobby Sync**: Configured dual push targets on `origin` (`mrvenom1989-code` + `sanatanhindulethbridge-beep`) and aligned local git author to `sanatanhindulethbridge@gmail.com` for Vercel Hobby deployments.
+
+### Pre-Go-Live Testing Note
+- All current entries are test data. Before production launch, run a **one-time manual SQL reset** directly in the **Supabase SQL Editor** (temporarily disabling `prevent_hard_delete()` / `prevent_audit_log_mutation()` triggers, clearing test rows while preserving `profiles` staff accounts and `receipt_settings`, resetting `receipt_number_seq` to `1001`, `donor_code_seq` to `1`, and `expense_code_seq` to `1`, and immediately re-enabling all triggers). Do **not** add hard-delete endpoints or UI buttons to the application (`AGENTS.md` Section 5).
+
 ## Session 7 — 2026-12-06 (UX Refinements, Donor OTP Auth, Reporting Hub & Performance)
 
 ### Completed Work

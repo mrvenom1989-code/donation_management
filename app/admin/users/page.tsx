@@ -18,7 +18,6 @@ const ALL_ROLES: Array<{ value: AppRole; label: string }> = [
   { value: "administrator", label: "Administrator" },
   { value: "donation_manager", label: "Donation Manager" },
   { value: "auditor", label: "Auditor" },
-  { value: "donor", label: "Donor" },
 ];
 
 export default function AdminUsersPage() {
