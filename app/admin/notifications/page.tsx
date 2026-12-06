@@ -48,7 +48,7 @@ export default function AdminNotificationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Notifications" />
 
       <main className="mx-auto max-w-4xl p-4 sm:p-6 space-y-6">

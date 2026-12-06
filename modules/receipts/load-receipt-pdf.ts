@@ -1,6 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateReceiptPdf } from "@/modules/receipts/pdf";
 
+export interface ReceiptSignatoryData {
+  name: string | null;
+  title: string | null;
+  imageBytes: Uint8Array | null;
+  mimeType: "image/png" | "image/jpeg" | null;
+}
+
 export interface LoadedReceiptContext {
   receiptId: string;
   receiptNumber: number;
@@ -18,10 +25,24 @@ export interface LoadedReceiptContext {
   donorEmail: string;
   donorAddress: string | null;
   campaignName: string | null;
-  signatoryName: string | null;
-  signatoryTitle: string | null;
-  signatureImageBytes: Uint8Array | null;
-  signatureMimeType: "image/png" | "image/jpeg" | null;
+  secretarySignatory: ReceiptSignatoryData;
+  treasurerSignatory: ReceiptSignatoryData;
+}
+
+async function downloadSignatureImage(
+  supabase: SupabaseClient,
+  storagePath: string | null | undefined
+): Promise<{ bytes: Uint8Array | null; mimeType: "image/png" | "image/jpeg" | null }> {
+  if (!storagePath) return { bytes: null, mimeType: null };
+  const { data: blob } = await supabase.storage
+    .from("receipt-signatures")
+    .download(String(storagePath));
+  if (!blob) return { bytes: null, mimeType: null };
+  const lower = String(storagePath).toLowerCase();
+  return {
+    bytes: new Uint8Array(await blob.arrayBuffer()),
+    mimeType: lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "image/png",
+  };
 }
 
 export async function loadReceiptContext(
@@ -38,7 +59,9 @@ export async function loadReceiptContext(
       .maybeSingle(),
     supabase
       .from("receipt_settings")
-      .select("signatory_name, signatory_title, signature_storage_path")
+      .select(
+        "secretary_name, secretary_title, secretary_signature_path, treasurer_name, treasurer_title, treasurer_signature_path"
+      )
       .eq("id", "default")
       .maybeSingle(),
   ]);
@@ -57,23 +80,10 @@ export async function loadReceiptContext(
 
   if (!donor) return null;
 
-  let signatureImageBytes: Uint8Array | null = null;
-  let signatureMimeType: "image/png" | "image/jpeg" | null = null;
-
-  if (settings?.signature_storage_path) {
-    const { data: blob } = await supabase.storage
-      .from("receipt-signatures")
-      .download(String(settings.signature_storage_path));
-
-    if (blob) {
-      signatureImageBytes = new Uint8Array(await blob.arrayBuffer());
-      signatureMimeType = String(settings.signature_storage_path)
-        .toLowerCase()
-        .endsWith(".jpg")
-        ? "image/jpeg"
-        : "image/png";
-    }
-  }
+  const [secImg, tresImg] = await Promise.all([
+    downloadSignatureImage(supabase, settings?.secretary_signature_path),
+    downloadSignatureImage(supabase, settings?.treasurer_signature_path),
+  ]);
 
   return {
     receiptId: String(receipt.id),
@@ -96,14 +106,23 @@ export async function loadReceiptContext(
     donorEmail: String(donor.email),
     donorAddress: donor.postal_address ? String(donor.postal_address) : null,
     campaignName: campaign?.name ? String(campaign.name) : null,
-    signatoryName: settings?.signatory_name
-      ? String(settings.signatory_name)
-      : null,
-    signatoryTitle: settings?.signatory_title
-      ? String(settings.signatory_title)
-      : null,
-    signatureImageBytes,
-    signatureMimeType,
+    secretarySignatory: {
+      name: settings?.secretary_name ? String(settings.secretary_name) : null,
+      title:
+        settings?.secretary_title && settings.secretary_title !== "Secretary"
+          ? String(settings.secretary_title)
+          : "President",
+      imageBytes: secImg.bytes,
+      mimeType: secImg.mimeType,
+    },
+    treasurerSignatory: {
+      name: settings?.treasurer_name ? String(settings.treasurer_name) : null,
+      title: settings?.treasurer_title
+        ? String(settings.treasurer_title)
+        : "Treasurer",
+      imageBytes: tresImg.bytes,
+      mimeType: tresImg.mimeType,
+    },
   };
 }
 
@@ -126,9 +145,7 @@ export async function buildReceiptPdfBytes(
     paymentStatus: ctx.paymentStatus,
     receiptStatus: ctx.receiptStatus,
     isDuplicateCopy,
-    signatoryName: ctx.signatoryName,
-    signatoryTitle: ctx.signatoryTitle,
-    signatureImageBytes: ctx.signatureImageBytes,
-    signatureMimeType: ctx.signatureMimeType,
+    secretarySignatory: ctx.secretarySignatory,
+    treasurerSignatory: ctx.treasurerSignatory,
   });
 }

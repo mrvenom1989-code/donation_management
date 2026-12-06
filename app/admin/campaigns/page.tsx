@@ -185,7 +185,7 @@ export default function AdminCampaignsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Campaign Management" />
 
       <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">

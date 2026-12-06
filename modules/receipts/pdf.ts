@@ -8,6 +8,13 @@ import {
   parseAmountToCents,
 } from "@/lib/utilities/money";
 
+export interface ReceiptSignatoryInput {
+  name?: string | null;
+  title?: string | null;
+  imageBytes?: Uint8Array | null;
+  mimeType?: "image/png" | "image/jpeg" | null;
+}
+
 export interface ReceiptPdfInput {
   receiptNumber: number;
   issueDate: string;
@@ -23,10 +30,8 @@ export interface ReceiptPdfInput {
   paymentStatus: string;
   receiptStatus: "issued" | "cancelled";
   isDuplicateCopy?: boolean;
-  signatoryName?: string | null;
-  signatoryTitle?: string | null;
-  signatureImageBytes?: Uint8Array | null;
-  signatureMimeType?: "image/png" | "image/jpeg" | null;
+  secretarySignatory?: ReceiptSignatoryInput;
+  treasurerSignatory?: ReceiptSignatoryInput;
 }
 
 export async function generateReceiptPdf(
@@ -415,68 +420,87 @@ export async function generateReceiptPdf(
     borderWidth: 0.8,
   });
 
-  page.drawText("Authorized signature:", {
-    x: margin + 10,
-    y: sigTop - 15,
-    size: 9.5,
-    font: fontBold,
-    color: darkText,
-  });
+  const drawSignatoryColumn = async (
+    colX: number,
+    heading: string,
+    sig: ReceiptSignatoryInput | undefined,
+    fallbackTitle: string
+  ) => {
+    page.drawText(heading, {
+      x: colX,
+      y: sigTop - 15,
+      size: 8.5,
+      font: fontBold,
+      color: darkText,
+    });
 
-  if (input.signatureImageBytes && input.signatureImageBytes.byteLength > 0) {
-    try {
-      const sigImg =
-        input.signatureMimeType === "image/jpeg"
-          ? await pdfDoc.embedJpg(input.signatureImageBytes)
-          : await pdfDoc.embedPng(input.signatureImageBytes);
-      const dims = sigImg.scaleToFit(140, 26);
-      page.drawImage(sigImg, {
-        x: margin + 12,
-        y: sigTop - 44,
-        width: dims.width,
-        height: dims.height,
-      });
-    } catch {
-      // Fallback to signature line if image fails to decode
+    if (sig?.imageBytes && sig.imageBytes.byteLength > 0) {
+      try {
+        const sigImg =
+          sig.mimeType === "image/jpeg"
+            ? await pdfDoc.embedJpg(sig.imageBytes)
+            : await pdfDoc.embedPng(sig.imageBytes);
+        const dims = sigImg.scaleToFit(120, 24);
+        page.drawImage(sigImg, {
+          x: colX,
+          y: sigTop - 44,
+          width: dims.width,
+          height: dims.height,
+        });
+      } catch {
+        // Fallback to signature line if image fails to decode
+      }
     }
-  }
 
-  page.drawLine({
-    start: { x: margin + 10, y: sigTop - 46 },
-    end: { x: margin + 230, y: sigTop - 46 },
-    thickness: 0.7,
-    color: mutedText,
-  });
+    page.drawLine({
+      start: { x: colX, y: sigTop - 46 },
+      end: { x: colX + 155, y: sigTop - 46 },
+      thickness: 0.7,
+      color: mutedText,
+    });
 
-  const signatoryName =
-    input.signatoryName ?? process.env.RECEIPT_SIGNATORY_NAME ?? "";
-  const signatoryTitle =
-    input.signatoryTitle ?? process.env.RECEIPT_SIGNATORY_TITLE ?? "";
-  const sigLabel = [signatoryName, signatoryTitle].filter(Boolean).join(" — ");
-  page.drawText(`Name / title: ${sigLabel}`, {
-    x: margin + 10,
-    y: sigTop - 61,
-    size: 9,
-    font: fontRegular,
-    color: darkText,
-  });
+    const sigName = sig?.name ?? "";
+    const sigTitle = sig?.title || fallbackTitle;
+    const sigLabel = [sigName, sigTitle].filter(Boolean).join(" — ");
+    page.drawText(sigLabel, {
+      x: colX,
+      y: sigTop - 60,
+      size: 8,
+      font: fontRegular,
+      color: darkText,
+      maxWidth: 160,
+    });
+  };
+
+  await drawSignatoryColumn(
+    margin + 10,
+    "Authorized signature (President):",
+    input.secretarySignatory,
+    "President"
+  );
+  await drawSignatoryColumn(
+    margin + 185,
+    "Authorized signature (Treasurer):",
+    input.treasurerSignatory,
+    "Treasurer"
+  );
 
   page.drawText("CRA INFORMATION", {
-    x: margin + 335,
+    x: margin + 370,
     y: sigTop - 16,
     size: 9,
     font: fontBold,
     color: navy,
   });
   page.drawText("Canada Revenue Agency", {
-    x: margin + 335,
+    x: margin + 370,
     y: sigTop - 30,
     size: 8.5,
     font: fontRegular,
     color: mutedText,
   });
   page.drawText("canada.ca/charities-giving", {
-    x: margin + 335,
+    x: margin + 370,
     y: sigTop - 42,
     size: 8.5,
     font: fontRegular,

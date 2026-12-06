@@ -5,7 +5,7 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAuthenticatedPermission("expense:read_all");
+  const auth = await requireAuthenticatedPermission("audit:read");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

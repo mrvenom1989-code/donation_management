@@ -213,7 +213,7 @@ export default function AdminEventsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Past Community Events" />
       <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">

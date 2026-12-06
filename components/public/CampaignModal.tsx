@@ -62,7 +62,7 @@ export function CampaignModal({ campaign, onClose }: CampaignModalProps) {
             "Community fundraising initiative supporting our society's shared mission and programs."}
         </p>
 
-        <div className="rounded-xl border border-amber-200/80 bg-[#FFFBF5] p-4">
+        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
           <CampaignProgressBar
             campaignName={campaign.name}
             verifiedFormatted={campaign.verifiedFormatted}

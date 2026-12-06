@@ -24,6 +24,14 @@ export interface PublicLeaderboardItem {
   publicDonationCount: number;
 }
 
+export interface PublicRecentDonationItem {
+  id: string;
+  displayName: string;
+  amountFormatted: string;
+  donationDate: string;
+  campaignName: string;
+}
+
 export interface PublicEventAlbumItem {
   id: string;
   eventId: string;

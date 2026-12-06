@@ -123,7 +123,7 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="User & Role Management" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-8">
@@ -140,16 +140,17 @@ export default function AdminUsersPage() {
 
         <form
           onSubmit={handleCreateUser}
+          autoComplete="off"
           className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4"
         >
           <div>
             <h1 className="text-lg font-bold text-stone-900">
-              Create Staff or Donor Login
+              Create Staff Login
             </h1>
             <p className="text-xs text-stone-500">
               {actorRole === "super_admin"
-                ? "As Super Admin, you can create Super Admin, Administrator, Donation Manager, Auditor, and Donor accounts."
-                : "As Administrator, you can create Administrator, Donation Manager, Auditor, and Donor accounts (Super Admin accounts require Super Admin)."}
+                ? "As Super Admin, you can create Super Admin, Administrator, Donation Manager, and Auditor accounts."
+                : "As Administrator, you can create Administrator, Donation Manager, and Auditor accounts (Super Admin accounts require Super Admin)."}
             </p>
           </div>
 
@@ -172,10 +173,12 @@ export default function AdminUsersPage() {
               </label>
               <input
                 type="email"
+                name="new_staff_email"
+                autoComplete="off"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="staff@sanatanhindulethbridge.com"
+                placeholder="staff@sanatanlethbridge.com"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
@@ -185,6 +188,8 @@ export default function AdminUsersPage() {
               </label>
               <input
                 type="password"
+                name="new_staff_temp_password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 value={password}

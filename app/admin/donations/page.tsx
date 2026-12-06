@@ -157,12 +157,16 @@ export default function AdminDonationsAndReceiptsPage() {
   const [reversalReason, setReversalReason] = useState("");
   const [submittingCancel, setSubmittingCancel] = useState(false);
 
-  // Signatory settings state
+  // Dual Signatory settings state (Secretary & Treasurer)
   const [showSignatory, setShowSignatory] = useState(false);
-  const [sigName, setSigName] = useState("");
-  const [sigTitle, setSigTitle] = useState("");
-  const [sigPath, setSigPath] = useState<string | null>(null);
-  const [sigFile, setSigFile] = useState<File | null>(null);
+  const [secName, setSecName] = useState("");
+  const [secTitle, setSecTitle] = useState("President");
+  const [secPath, setSecPath] = useState<string | null>(null);
+  const [secFile, setSecFile] = useState<File | null>(null);
+  const [tresName, setTresName] = useState("");
+  const [tresTitle, setTresTitle] = useState("Treasurer");
+  const [tresPath, setTresPath] = useState<string | null>(null);
+  const [tresFile, setTresFile] = useState<File | null>(null);
   const [savingSig, setSavingSig] = useState(false);
 
   const loadReferenceData = useCallback(async () => {
@@ -177,9 +181,17 @@ export default function AdminDonationsAndReceiptsPage() {
     setDonors(donorJson.donors ?? []);
     setCampaigns(campJson.campaigns ?? []);
     if (sigRes.ok && sigJson.settings) {
-      setSigName(sigJson.settings.signatory_name ?? "");
-      setSigTitle(sigJson.settings.signatory_title ?? "");
-      setSigPath(sigJson.settings.signature_storage_path ?? null);
+      setSecName(sigJson.settings.secretary_name ?? "");
+      setSecTitle(
+        sigJson.settings.secretary_title &&
+          sigJson.settings.secretary_title !== "Secretary"
+          ? sigJson.settings.secretary_title
+          : "President"
+      );
+      setSecPath(sigJson.settings.secretary_signature_path ?? null);
+      setTresName(sigJson.settings.treasurer_name ?? "");
+      setTresTitle(sigJson.settings.treasurer_title || "Treasurer");
+      setTresPath(sigJson.settings.treasurer_signature_path ?? null);
     }
   }, []);
 
@@ -268,14 +280,18 @@ export default function AdminDonationsAndReceiptsPage() {
     setModalMode("view");
     populateFromDonation(dn);
     setModalOpen(true);
-    setLoadingAudit(true);
-    fetch(`/api/admin/donations/${dn.id}/audit`)
-      .then((r) => r.json())
-      .then((j) => {
-        setDonationAuditLogs(j.logs ?? []);
-        setLoadingAudit(false);
-      })
-      .catch(() => setLoadingAudit(false));
+    if (role === "super_admin" || role === "administrator" || role === "auditor") {
+      setLoadingAudit(true);
+      fetch(`/api/admin/donations/${dn.id}/audit`)
+        .then((r) => r.json())
+        .then((j) => {
+          setDonationAuditLogs(j.logs ?? []);
+          setLoadingAudit(false);
+        })
+        .catch(() => setLoadingAudit(false));
+    } else {
+      setDonationAuditLogs([]);
+    }
     void loadAttachments(dn.id);
   }
 
@@ -283,14 +299,18 @@ export default function AdminDonationsAndReceiptsPage() {
     setModalMode("edit");
     populateFromDonation(dn);
     setModalOpen(true);
-    setLoadingAudit(true);
-    fetch(`/api/admin/donations/${dn.id}/audit`)
-      .then((r) => r.json())
-      .then((j) => {
-        setDonationAuditLogs(j.logs ?? []);
-        setLoadingAudit(false);
-      })
-      .catch(() => setLoadingAudit(false));
+    if (role === "super_admin" || role === "administrator" || role === "auditor") {
+      setLoadingAudit(true);
+      fetch(`/api/admin/donations/${dn.id}/audit`)
+        .then((r) => r.json())
+        .then((j) => {
+          setDonationAuditLogs(j.logs ?? []);
+          setLoadingAudit(false);
+        })
+        .catch(() => setLoadingAudit(false));
+    } else {
+      setDonationAuditLogs([]);
+    }
     void loadAttachments(dn.id);
   }
 
@@ -531,9 +551,12 @@ export default function AdminDonationsAndReceiptsPage() {
     setMessage(null);
 
     const formData = new FormData();
-    formData.set("signatory_name", sigName);
-    formData.set("signatory_title", sigTitle);
-    if (sigFile) formData.set("signature", sigFile);
+    formData.set("secretary_name", secName);
+    formData.set("secretary_title", secTitle);
+    if (secFile) formData.set("secretary_signature", secFile);
+    formData.set("treasurer_name", tresName);
+    formData.set("treasurer_title", tresTitle);
+    if (tresFile) formData.set("treasurer_signature", tresFile);
 
     const res = await fetch("/api/admin/receipt-settings", {
       method: "POST",
@@ -545,8 +568,10 @@ export default function AdminDonationsAndReceiptsPage() {
       setError(json.error || "Failed to save signatory settings.");
       return;
     }
-    setSigFile(null);
-    setSigPath(json.settings?.signature_storage_path ?? sigPath);
+    setSecFile(null);
+    setTresFile(null);
+    setSecPath(json.settings?.secretary_signature_path ?? secPath);
+    setTresPath(json.settings?.treasurer_signature_path ?? tresPath);
     setShowSignatory(false);
     setMessage("Authorized signatory settings updated for future receipts.");
   }
@@ -620,7 +645,7 @@ export default function AdminDonationsAndReceiptsPage() {
     : donations;
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Donations & Receipts" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
@@ -669,51 +694,100 @@ export default function AdminDonationsAndReceiptsPage() {
           >
             <div>
               <h2 className="text-base font-bold text-stone-900">
-                Authorized Signatory &amp; Digital Signature
+                Authorized Signatories (President &amp; Treasurer)
               </h2>
               <p className="text-xs text-stone-500">
-                Printed automatically on all newly downloaded and emailed PDF
-                receipts.
+                Both signatures are printed side-by-side on all newly
+                downloaded and emailed PDF receipts.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Signatory Name
-                </label>
-                <input
-                  value={sigName}
-                  onChange={(e) => setSigName(e.target.value)}
-                  placeholder="e.g., Ramesh Sharma"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-stone-200 bg-stone-50/50 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8B0000]">
+                  President Signatory
+                </p>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Name
+                  </label>
+                  <input
+                    value={secName}
+                    onChange={(e) => setSecName(e.target.value)}
+                    placeholder="e.g., Ramesh Sharma"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Title / Designation
+                  </label>
+                  <input
+                    value={secTitle}
+                    onChange={(e) => setSecTitle(e.target.value)}
+                    placeholder="President"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Signature Image (PNG / JPEG)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) => setSecFile(e.target.files?.[0] ?? null)}
+                    className="block w-full text-xs text-stone-600 pt-1"
+                  />
+                  {secPath && (
+                    <p className="mt-1 text-[11px] text-emerald-700">
+                      Current President signature uploaded.
+                    </p>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Title / Designation
-                </label>
-                <input
-                  value={sigTitle}
-                  onChange={(e) => setSigTitle(e.target.value)}
-                  placeholder="e.g., Treasurer"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Signature Image (PNG / JPEG)
-                </label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={(e) => setSigFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-stone-600 pt-1"
-                />
-                {sigPath && (
-                  <p className="mt-1 text-[11px] text-emerald-700">
-                    Current signature uploaded.
-                  </p>
-                )}
+
+              <div className="rounded-xl border border-stone-200 bg-stone-50/50 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#8B0000]">
+                  Treasurer Signatory
+                </p>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Name
+                  </label>
+                  <input
+                    value={tresName}
+                    onChange={(e) => setTresName(e.target.value)}
+                    placeholder="e.g., Anita Patel"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Title / Designation
+                  </label>
+                  <input
+                    value={tresTitle}
+                    onChange={(e) => setTresTitle(e.target.value)}
+                    placeholder="Treasurer"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Signature Image (PNG / JPEG)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) => setTresFile(e.target.files?.[0] ?? null)}
+                    className="block w-full text-xs text-stone-600 pt-1"
+                  />
+                  {tresPath && (
+                    <p className="mt-1 text-[11px] text-emerald-700">
+                      Current Treasurer signature uploaded.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
             <button
@@ -1387,7 +1461,7 @@ export default function AdminDonationsAndReceiptsPage() {
             </div>
 
             {/* CRA Receipt Summary Preview */}
-            <div className="rounded-xl border border-amber-200 bg-[#FFFBF5] p-3.5 space-y-2.5 text-xs">
+            <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2.5 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <p className="text-stone-500">Eligible Amount</p>
@@ -1536,7 +1610,10 @@ export default function AdminDonationsAndReceiptsPage() {
               </div>
             )}
 
-            {editingDonation && (
+            {editingDonation &&
+              (role === "super_admin" ||
+                role === "administrator" ||
+                role === "auditor") && (
               <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
                   Audit Trail

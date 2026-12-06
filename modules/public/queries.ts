@@ -7,11 +7,13 @@ import {
   type PublicEventAlbumItem,
   type PublicEventItem,
   type PublicLeaderboardItem,
+  type PublicRecentDonationItem,
 } from "@/modules/public/formatting";
 
 export interface PublicHomeData {
   campaigns: PublicCampaignItem[];
   leaderboard: PublicLeaderboardItem[];
+  recentDonations: PublicRecentDonationItem[];
   eventsCount: number;
   isConfigured: boolean;
 }
@@ -25,13 +27,14 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
       isConfigured: false,
       campaigns: [],
       leaderboard: [],
+      recentDonations: [],
       eventsCount: 0,
     };
   }
 
   const supabase = await createSupabaseServerClient();
 
-  const [campaignsRes, leaderboardRes, eventsCountRes] =
+  const [campaignsRes, leaderboardRes, recentRes, eventsCountRes] =
     await Promise.all([
       supabase
         .from("public_campaign_progress")
@@ -45,7 +48,11 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
         .select(
           "donor_ref, display_name, lifetime_verified_public_amount, public_donation_count"
         )
-        .limit(20),
+        .limit(10),
+      supabase
+        .from("public_recent_donations")
+        .select("id, display_name, amount, donation_date, campaign_name")
+        .limit(8),
       supabase
         .from("community_events")
         .select("id", { count: "exact", head: true })
@@ -87,10 +94,21 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
     })
   );
 
+  const recentDonations: PublicRecentDonationItem[] = (recentRes.data ?? []).map(
+    (row) => ({
+      id: String(row.id),
+      displayName: String(row.display_name),
+      amountFormatted: formatPublicDollars(String(row.amount ?? "0.00")),
+      donationDate: String(row.donation_date),
+      campaignName: String(row.campaign_name ?? "General Donation"),
+    })
+  );
+
   return {
     isConfigured: true,
     campaigns,
     leaderboard,
+    recentDonations,
     eventsCount: eventsCountRes.count ?? 0,
   };
 }

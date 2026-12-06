@@ -7,7 +7,7 @@ export default function PrivacyPolicyPage() {
   const institution = getInstitutionDetails();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFBF5]">
+    <div className="min-h-screen flex flex-col bg-white">
       <PublicHeader institutionName={institution.name} />
 
       <main className="flex-1 mx-auto max-w-4xl w-full px-4 py-10">

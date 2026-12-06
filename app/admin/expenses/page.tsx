@@ -179,6 +179,10 @@ export default function AdminExpensesPage() {
   }
 
   function loadAudit(expenseId: string) {
+    if (!canViewDeleted) {
+      setAuditLogs([]);
+      return;
+    }
     setLoadingAudit(true);
     fetch(`/api/admin/expenses/${expenseId}/audit`)
       .then((r) => r.json())
@@ -393,7 +397,7 @@ export default function AdminExpensesPage() {
     : expenses;
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Expenses & Fund Utilization" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
@@ -973,7 +977,7 @@ export default function AdminExpensesPage() {
               </div>
             )}
 
-            {editingExpense && (
+            {editingExpense && canViewDeleted && (
               <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
                   Audit Trail

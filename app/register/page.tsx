@@ -73,7 +73,7 @@ export default function DonorRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5] flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <header className="border-b border-amber-200/80 bg-white">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#8B0000] via-[#EA580C] to-[#F59E0B]" />
         <div className="mx-auto max-w-6xl px-4 py-3 flex items-center gap-3">

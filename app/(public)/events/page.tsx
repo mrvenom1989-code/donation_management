@@ -12,7 +12,7 @@ export default async function PublicEventsPage() {
   const events = await getAllPublicEvents();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFBF5]">
+    <div className="min-h-screen flex flex-col bg-white">
       <PublicHeader institutionName={institution.name} />
 
       <main className="flex-1 mx-auto max-w-6xl w-full px-4 py-12 space-y-8">

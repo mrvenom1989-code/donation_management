@@ -132,7 +132,7 @@ export default function AdminDonorsPage() {
     role === "super_admin" || role === "administrator";
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Donor Management" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-8">

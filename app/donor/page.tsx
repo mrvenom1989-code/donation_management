@@ -8,7 +8,7 @@ export default function DonorPortalPage() {
   const institution = getInstitutionDetails();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFBF5]">
+    <div className="min-h-screen flex flex-col bg-white">
       <PublicHeader institutionName={institution.name} />
 
       <main className="flex-1 mx-auto max-w-5xl w-full p-4 sm:p-6">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CampaignGrid } from "@/components/public/CampaignGrid";
 import { LeaderboardTable } from "@/components/public/LeaderboardTable";
+import { RecentDonorsList } from "@/components/public/RecentDonorsList";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { getInstitutionDetails } from "@/lib/institution";
@@ -13,7 +14,7 @@ export default async function PublicHomePage() {
   const data = await getPublicHomeData();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFBF5]">
+    <div className="min-h-screen flex flex-col bg-white">
       <PublicHeader institutionName={institution.name} />
 
       <main className="flex-1">
@@ -122,11 +123,11 @@ export default async function PublicHomePage() {
             </Link>
           </section>
 
-          {/* Public Contributor Leaderboard */}
+          {/* Public Contributor Leaderboard & Recent Donors */}
           <section id="leaderboard" className="space-y-4">
-            <div className="border-b border-amber-200/70 pb-3">
+            <div className="border-b border-stone-200 pb-3">
               <h2 className="text-2xl font-bold text-stone-900">
-                Public Contributor Leaderboard
+                Community Transparency &amp; Contributors
               </h2>
               <p className="text-sm text-stone-600">
                 Ranked by lifetime verified non-anonymous donations. Anonymous
@@ -134,7 +135,14 @@ export default async function PublicHomePage() {
               </p>
             </div>
 
-            <LeaderboardTable entries={data.leaderboard} />
+            <div className="grid gap-6 lg:grid-cols-3 items-start">
+              <div className="lg:col-span-2">
+                <LeaderboardTable entries={data.leaderboard} />
+              </div>
+              <div className="lg:col-span-1">
+                <RecentDonorsList entries={data.recentDonations} />
+              </div>
+            </div>
           </section>
         </div>
       </main>

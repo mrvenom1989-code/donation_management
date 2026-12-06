@@ -3,7 +3,7 @@ import { AdminTopBar } from "@/components/admin/AdminTopBar";
 
 export default function AdminPortalPage() {
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Management & Audit Portal" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">

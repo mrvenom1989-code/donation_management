@@ -79,7 +79,7 @@ export default function AdminReportsHubPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Reporting Hub & Exports" />
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-8">
