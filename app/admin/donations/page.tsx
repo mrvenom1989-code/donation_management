@@ -544,6 +544,111 @@ export default function AdminDonationsAndReceiptsPage() {
     await loadData();
   }
 
+  async function cleanSignatureImageToPng(file: File): Promise<File> {
+    if (typeof window === "undefined") return file;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Read failed"));
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image load failed"));
+      el.src = dataUrl;
+    });
+
+    const maxDim = 900;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+
+    ctx.drawImage(img, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    // Sample border pixels to estimate paper background brightness
+    let borderSum = 0;
+    let borderCount = 0;
+    for (let x = 0; x < w; x += 2) {
+      for (const y of [0, h - 1]) {
+        const idx = (y * w + x) * 4;
+        borderSum +=
+          0.299 * (d[idx] ?? 0) +
+          0.587 * (d[idx + 1] ?? 0) +
+          0.114 * (d[idx + 2] ?? 0);
+        borderCount++;
+      }
+    }
+    const bgLum = borderCount > 0 ? borderSum / borderCount : 230;
+    const threshold = Math.max(115, bgLum - 22);
+
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const r = d[idx] ?? 0;
+        const g = d[idx + 1] ?? 0;
+        const b = d[idx + 2] ?? 0;
+        const a = d[idx + 3] ?? 0;
+        if (a < 20) {
+          d[idx + 3] = 0;
+          continue;
+        }
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC - minC;
+
+        // Keep ink pixels (darker than paper or clearly colored like blue pen)
+        if (lum < threshold || sat > 28) {
+          const strength = Math.min(1, Math.max((threshold - lum) / 45, sat / 45));
+          d[idx + 3] = Math.round(Math.max(140, strength * 255));
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        } else {
+          d[idx + 3] = 0;
+        }
+      }
+    }
+
+    if (maxX <= minX || maxY <= minY) return file;
+    ctx.putImageData(imgData, 0, 0);
+
+    const pad = 8;
+    const cropX = Math.max(0, minX - pad);
+    const cropY = Math.max(0, minY - pad);
+    const cropW = Math.min(w - cropX, maxX - minX + 1 + pad * 2);
+    const cropH = Math.min(h - cropY, maxY - minY + 1 + pad * 2);
+
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = cropW;
+    outCanvas.height = cropH;
+    const outCtx = outCanvas.getContext("2d");
+    if (!outCtx) return file;
+    outCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      outCanvas.toBlob(resolve, "image/png")
+    );
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, ".png"), {
+      type: "image/png",
+    });
+  }
+
   async function handleSaveSignatory(e: React.FormEvent) {
     e.preventDefault();
     setSavingSig(true);
@@ -553,10 +658,14 @@ export default function AdminDonationsAndReceiptsPage() {
     const formData = new FormData();
     formData.set("secretary_name", secName);
     formData.set("secretary_title", secTitle);
-    if (secFile) formData.set("secretary_signature", secFile);
+    if (secFile) {
+      formData.set("secretary_signature", await cleanSignatureImageToPng(secFile));
+    }
     formData.set("treasurer_name", tresName);
     formData.set("treasurer_title", tresTitle);
-    if (tresFile) formData.set("treasurer_signature", tresFile);
+    if (tresFile) {
+      formData.set("treasurer_signature", await cleanSignatureImageToPng(tresFile));
+    }
 
     const res = await fetch("/api/admin/receipt-settings", {
       method: "POST",

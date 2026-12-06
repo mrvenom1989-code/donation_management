@@ -410,7 +410,7 @@ export async function generateReceiptPdf(
   // 6. Authorized Signature & CRA Information Box
   const sigTop =
     detailsTop - detailsHeaderH - detailsRowH * detailRows.length - 12;
-  const sigH = 74;
+  const sigH = 92;
   page.drawRectangle({
     x: margin,
     y: sigTop - sigH,
@@ -440,10 +440,10 @@ export async function generateReceiptPdf(
           sig.mimeType === "image/jpeg"
             ? await pdfDoc.embedJpg(sig.imageBytes)
             : await pdfDoc.embedPng(sig.imageBytes);
-        const dims = sigImg.scaleToFit(120, 24);
+        const dims = sigImg.scaleToFit(145, 38);
         page.drawImage(sigImg, {
-          x: colX,
-          y: sigTop - 44,
+          x: colX + Math.max(0, (155 - dims.width) / 2),
+          y: sigTop - 60,
           width: dims.width,
           height: dims.height,
         });
@@ -453,8 +453,8 @@ export async function generateReceiptPdf(
     }
 
     page.drawLine({
-      start: { x: colX, y: sigTop - 46 },
-      end: { x: colX + 155, y: sigTop - 46 },
+      start: { x: colX, y: sigTop - 63 },
+      end: { x: colX + 155, y: sigTop - 63 },
       thickness: 0.7,
       color: mutedText,
     });
@@ -464,7 +464,7 @@ export async function generateReceiptPdf(
     const sigLabel = [sigName, sigTitle].filter(Boolean).join(" — ");
     page.drawText(sigLabel, {
       x: colX,
-      y: sigTop - 60,
+      y: sigTop - 77,
       size: 8,
       font: fontRegular,
       color: darkText,
