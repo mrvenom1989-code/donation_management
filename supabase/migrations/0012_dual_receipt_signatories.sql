@@ -29,4 +29,10 @@ WHERE d.is_deleted = FALSE
 ORDER BY d.donation_date DESC, d.created_at DESC
 LIMIT 10;
 
+DROP POLICY IF EXISTS receipt_settings_insert_admin ON public.receipt_settings;
+CREATE POLICY receipt_settings_insert_admin ON public.receipt_settings
+  FOR INSERT
+  WITH CHECK (public.is_admin_or_super());
+
+GRANT SELECT, INSERT, UPDATE ON public.receipt_settings TO authenticated;
 GRANT SELECT ON public.public_recent_donations TO anon, authenticated;

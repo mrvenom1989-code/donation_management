@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialMode =
     searchParams.get("mode") === "donor" ||
@@ -41,8 +40,7 @@ function LoginForm() {
           setLoading(false);
           return;
         }
-        router.push("/donor");
-        router.refresh();
+        window.location.assign("/donor");
         return;
       }
 
@@ -58,8 +56,11 @@ function LoginForm() {
         return;
       }
 
-      router.push(redirectTo);
-      router.refresh();
+      const safeTarget =
+        redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+          ? redirectTo
+          : "/admin";
+      window.location.assign(safeTarget);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
       setLoading(false);
