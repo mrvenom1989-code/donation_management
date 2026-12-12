@@ -20,3 +20,8 @@
   - Keep `middleware.ts` from calling `supabase.auth.getUser()` on `/api/*` routes or anonymous public requests without `sb-` cookies, as API routes already validate auth/RBAC.
   - After client-side `supabase.auth.signInWithPassword()` or cookie-based login, use `window.location.assign(...)` rather than `router.push()` + `router.refresh()` to prevent RSC cookie races that can leave the login button stuck on `"Signing In..."`.
   - For uploaded signature photos, browser `<canvas>` background removal + tight cropping (`cleanSignatureImageToPng`) produces crisp transparent PNGs for `pdf-lib` without extra server dependencies.
+- **Security, Reporting & Testing**:
+  - Public storage/Drive proxies (`/api/public/drive-image/[fileId]`) must verify the requested ID belongs to a published, non-deleted public record and enforce `image/*` MIME types so private receipt PDFs cannot be accessed via IDOR.
+  - Financial override checks (`PATCH /api/admin/donations/[id]`) must cover **all** receipt-affecting fields (`amount`, `advantage_amount`, `donor_id`, `donation_date`, `payment_method`), and read-only Auditor endpoints must never share mutation routes (`PATCH /api/admin/notifications` requires `donation_request:manage`).
+  - Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) in `escapeCsvCell()`, and include archived campaigns with verified gifts + General/Unassigned donations in `campaign_report` so it reconciles 100% with `financial_summary`.
+  - Run `npm.cmd run test:regression` after major changes (`scripts/regression-suite.mjs` uses Node 24's built-in CDP WebSocket against headless Chrome without `shell: true` and delays briefly after `taskkill` before deleting temp Chrome profiles on Windows).
