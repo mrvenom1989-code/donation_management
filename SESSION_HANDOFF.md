@@ -41,6 +41,22 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 10 — 2026-12-12 (Full-Stack QA Security Audit & Reusable Regression Test Bed)
+
+### Completed Work
+- **Security & RBAC Fixes**:
+  - `app/api/public/drive-image/[fileId]/route.ts`: Blocked public IDOR access to private receipt PDFs by verifying `fileId` belongs to a published, non-deleted event/album and enforcing `image/*` content type.
+  - `app/api/admin/donations/[id]/route.ts`: Included `advantage_amount` in `isFinancialEdit` protection and enforced `advantageCents <= amountCents` on `PATCH`.
+  - `app/api/admin/notifications/route.ts`: Restricted `PATCH` (mark read) to `donation_request:manage` so read-only Auditors cannot mutate alerts.
+  - `app/api/admin/receipts/[id]/email/route.ts` & `app/api/admin/events/[id]/route.ts`: Blocked emailing cancelled receipts and added Supabase `event-photos` Storage fallback on `PATCH`.
+  - `app/admin/users/page.tsx` & `app/admin/donations/page.tsx`: Hid `/admin/users` form/table for unauthorized roles (`403`), hid financial override checkbox from non-Admins, and removed `#` in modal receipt badge.
+  - `0012_dual_receipt_signatories.sql`: Added `AND dn.is_deleted = FALSE` to `public_recent_donations`.
+- **Reporting Accuracy & CSV Security**:
+  - `app/api/admin/reports/export/route.ts`: Fixed `campaign_report` to aggregate across all campaigns (including archived campaigns with verified gifts + General/Unassigned) so it reconciles 100% with `financial_summary`; added `issue_date` filters to `receipt_register`; added human-readable action labels & `expense_code` summaries in `audit_trail`.
+  - `modules/reports/export-formats.ts`: Neutralized CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`).
+- **Reusable Regression Test Bed**:
+  - Added `tests/regression-security.test.ts` (`32/32` Vitest tests) and `scripts/regression-suite.mjs` (`79/79` live Backend + Headless Chrome UI E2E checks via `npm.cmd run test:regression`).
+
 ## Session 9 — 2026-12-07 (White Theme, President & Treasurer Signatories, Leaderboard/Recent Donors & Auth Fixes)
 
 ### Completed Work

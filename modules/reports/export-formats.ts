@@ -8,7 +8,9 @@ export interface ExportColumn {
 }
 
 function escapeCsvCell(value: unknown): string {
-  const str = value == null ? "" : String(value);
+  const raw = value == null ? "" : String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const str = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

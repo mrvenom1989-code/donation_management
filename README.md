@@ -25,4 +25,7 @@ Authoritative business rules and architecture requirements are documented in [AG
 - `npm run build` — Build production bundle
 - `npm run typecheck` — Run strict TypeScript type checking
 - `npm run lint` — Run ESLint
-- `npm test` — Run Vitest unit tests
+- `npm test` — Run Vitest unit & security regression tests
+- `npm run verify` — Run typecheck, lint, and Vitest unit tests
+- `npm run test:regression` — Start a temporary local server and run the full-stack Backend (API, RBAC, IDOR, Reports) + Headless Chrome Frontend E2E regression suite
+- `npm run test:regression:api` — Run the full-stack Backend/API regression checks only (supports `REGRESSION_BASE_URL=https://www.sanatanlethbridge.com` to verify live deployments)

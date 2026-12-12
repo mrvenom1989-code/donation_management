@@ -1597,7 +1597,7 @@ export default function AdminDonationsAndReceiptsPage() {
                 return (
                   <div className="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-bold text-[#8B0000]">
-                      Official Receipt #{modalIssuedReceipt.receipt_number}
+                      Official Receipt {modalIssuedReceipt.receipt_number}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
                       <a
@@ -1632,7 +1632,15 @@ export default function AdminDonationsAndReceiptsPage() {
               </label>
             </div>
 
-            {modalMode !== "view" && isEditingProtected && (
+            {modalMode !== "view" && isEditingProtected && !isAdmin && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs text-stone-700">
+                Financial fields (Donor, Amount, Advantage, Status) on a
+                verified or receipted donation can only be modified by an
+                Administrator or Super Admin.
+              </div>
+            )}
+
+            {modalMode !== "view" && isEditingProtected && isAdmin && (
               <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 space-y-3 text-xs">
                 <label className="flex items-start gap-2 font-semibold text-[#7F1D1D]">
                   <input

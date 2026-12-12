@@ -138,6 +138,7 @@ export default function AdminUsersPage() {
           </div>
         )}
 
+        {actorRole && (
         <form
           onSubmit={handleCreateUser}
           autoComplete="off"
@@ -224,7 +225,9 @@ export default function AdminUsersPage() {
             {submitting ? "Creating..." : "Create User Account"}
           </button>
         </form>
+        )}
 
+        {actorRole && (
         <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-bold text-stone-900">
             Active User Accounts
@@ -312,6 +315,7 @@ export default function AdminUsersPage() {
             </div>
           )}
         </section>
+        )}
       </main>
     </div>
   );

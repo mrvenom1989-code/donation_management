@@ -44,6 +44,12 @@ export async function POST(
   if (!ctx) {
     return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
   }
+  if (ctx.receiptStatus === "cancelled") {
+    return NextResponse.json(
+      { error: "Cancelled receipts cannot be emailed." },
+      { status: 400 }
+    );
+  }
 
   const institution = getInstitutionDetails();
   const pdfBytes = await buildReceiptPdfBytes(ctx, isDuplicate);

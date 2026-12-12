@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertPermission } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
+import { parseAmountToCents } from "@/lib/utilities/money";
 import { assertPaymentStatusTransition } from "@/modules/donations/rules";
 import type { PaymentStatus } from "@/types/domain";
 
@@ -128,8 +129,29 @@ export async function PATCH(
   const isProtectedFinancial =
     existing.payment_status === "verified" || hasIssuedReceipt;
 
+  const effectiveAmountCents = parseAmountToCents(
+    String(input.amount ?? existing.amount)
+  );
+  const effectiveAdvantageCents = parseAmountToCents(
+    String(input.advantage_amount ?? existing.advantage_amount ?? "0.00")
+  );
+  if (effectiveAmountCents <= 0) {
+    return NextResponse.json(
+      { error: "Donation amount must be greater than zero." },
+      { status: 400 }
+    );
+  }
+  if (effectiveAdvantageCents > effectiveAmountCents) {
+    return NextResponse.json(
+      { error: "Advantage received cannot exceed the gift amount." },
+      { status: 400 }
+    );
+  }
+
   const isFinancialEdit =
     (input.amount !== undefined && Number(input.amount) !== Number(existing.amount)) ||
+    (input.advantage_amount !== undefined &&
+      Number(input.advantage_amount) !== Number(existing.advantage_amount ?? 0)) ||
     (input.donor_id !== undefined && input.donor_id !== existing.donor_id) ||
     (input.donation_date !== undefined &&
       input.donation_date !== existing.donation_date) ||

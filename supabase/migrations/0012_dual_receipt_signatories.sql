@@ -25,6 +25,7 @@ FROM public.donations d
 JOIN public.donors dn ON dn.id = d.donor_id
 LEFT JOIN public.campaigns c ON c.id = d.campaign_id
 WHERE d.is_deleted = FALSE
+  AND dn.is_deleted = FALSE
   AND d.payment_status = 'verified'
 ORDER BY d.donation_date DESC, d.created_at DESC
 LIMIT 10;

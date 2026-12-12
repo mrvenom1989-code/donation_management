@@ -86,6 +86,21 @@ export async function PATCH(
           bytes,
         });
         addedUrls.push(proxyUrl);
+      } else {
+        const storagePath = `${existing.slug}/${fileName}`;
+        const { error: uploadError } = await auth.supabase.storage
+          .from("event-photos")
+          .upload(storagePath, bytes, { contentType: item.type, upsert: false });
+        if (uploadError) {
+          return NextResponse.json(
+            { error: `Photo upload failed: ${uploadError.message}` },
+            { status: 400 }
+          );
+        }
+        const {
+          data: { publicUrl },
+        } = auth.supabase.storage.from("event-photos").getPublicUrl(storagePath);
+        addedUrls.push(publicUrl);
       }
     }
 

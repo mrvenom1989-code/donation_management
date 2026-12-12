@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 import { formatDateTimeMountain } from "@/lib/utilities/datetime";
+import { parseAmountToCents } from "@/lib/utilities/money";
 import { summarizeDonations } from "@/modules/donations/rules";
 import {
   toCsvBuffer,
@@ -44,15 +45,29 @@ function formatActionLabel(action: string): string {
     "receipt.duplicate_issued": "Duplicate Receipt Issued",
     "receipt.email_sent": "Receipt Emailed",
     "receipt.cancelled_direct": "Receipt Cancelled",
+    "receipt.cancelled_by_approval": "Receipt Cancelled (Approved)",
     "receipt.cancellation_requested": "Receipt Cancellation Requested",
+    "receipt_cancellation_request.approved": "Cancellation Request Approved",
+    "receipt_cancellation_request.rejected": "Cancellation Request Rejected",
+    "receipt_settings.updated": "Receipt Signatories Updated",
+    "donation_request.submitted": "Donor Request Submitted",
+    "donation_request.updated": "Donor Request Updated",
     "donor.created": "Donor Profile Created",
     "donor.updated": "Donor Profile Updated",
     "donor.soft_deleted": "Donor Profile Deactivated",
     "donor.restored": "Donor Profile Restored",
+    "donor.otp_verified": "Donor Verified Email via OTP",
     "campaign.created": "Campaign Created",
     "campaign.updated": "Campaign Updated",
+    "campaign.soft_deleted": "Campaign Archived",
+    "expense.created": "Expense Recorded",
+    "expense.updated": "Expense Updated",
+    "expense.soft_deleted": "Expense Archived",
+    "expense.restored": "Expense Restored",
+    "attachment.uploaded": "Proof Document Uploaded",
     "report.exported": "Report Exported",
-    "user.created": "Staff/User Account Created",
+    "user.created": "Staff Account Created",
+    "user.updated": "Staff Account Updated",
   };
   return map[action] ?? action;
 }
@@ -64,6 +79,9 @@ function summarizeAuditChange(
   if (!next) return "";
   if (prev && prev.payment_status && next.payment_status && prev.payment_status !== next.payment_status) {
     return `Status: ${prev.payment_status} -> ${next.payment_status}`;
+  }
+  if (next.expense_code) {
+    return `${next.expense_code}${next.amount ? ` ($${next.amount})` : ""}`;
   }
   if (next.receipt_number) {
     return `Receipt ${next.receipt_number}`;
@@ -208,12 +226,15 @@ export async function GET(request: Request) {
       { key: "amount", header: "Amount ($)", width: 14 },
       { key: "cancellation_reason", header: "Cancellation Reason", width: 28 },
     ];
-    const { data } = await auth.supabase
+    let rq = auth.supabase
       .from("receipts")
       .select(
         "receipt_number, issue_date, status, cancellation_reason, donations(amount, donors(donor_code, full_name))"
       )
       .order("receipt_number", { ascending: true });
+    if (startDate) rq = rq.gte("issue_date", startDate);
+    if (endDate) rq = rq.lte("issue_date", endDate);
+    const { data } = await rq;
     rows = (data ?? []).map((r) => {
       const dn = Array.isArray(r.donations) ? r.donations[0] : r.donations;
       const donor = dn?.donors
@@ -241,12 +262,52 @@ export async function GET(request: Request) {
       { key: "verified_amount", header: "Verified ($)", width: 16 },
       { key: "contributor_count", header: "Contributors", width: 14 },
     ];
-    const { data } = await auth.supabase
-      .from("public_campaign_progress")
-      .select(
-        "slug, name, status, target_amount, verified_amount, contributor_count"
-      );
-    rows = (data ?? []).map((c) => ({ ...c }));
+    const [{ data: camps }, { data: verifiedDonations }] = await Promise.all([
+      auth.supabase
+        .from("campaigns")
+        .select("id, slug, name, status, target_amount, is_deleted")
+        .order("name", { ascending: true }),
+      auth.supabase
+        .from("donations")
+        .select("campaign_id, donor_id, amount")
+        .eq("is_deleted", false)
+        .eq("payment_status", "verified"),
+    ]);
+
+    const agg = new Map<string, { cents: number; donors: Set<string> }>();
+    for (const d of verifiedDonations ?? []) {
+      const key = d.campaign_id ? String(d.campaign_id) : "__general__";
+      const entry = agg.get(key) ?? { cents: 0, donors: new Set<string>() };
+      entry.cents += parseAmountToCents(String(d.amount));
+      if (d.donor_id) entry.donors.add(String(d.donor_id));
+      agg.set(key, entry);
+    }
+
+    rows = (camps ?? [])
+      .filter((c) => !c.is_deleted || (agg.get(String(c.id))?.cents ?? 0) > 0)
+      .map((c) => {
+        const stats = agg.get(String(c.id));
+        return {
+          slug: c.slug,
+          name: c.is_deleted ? `${c.name} (Archived)` : c.name,
+          status: c.is_deleted ? "archived" : c.status,
+          target_amount: c.target_amount,
+          verified_amount: ((stats?.cents ?? 0) / 100).toFixed(2),
+          contributor_count: stats?.donors.size ?? 0,
+        };
+      });
+
+    const genStats = agg.get("__general__");
+    if (genStats && genStats.cents > 0) {
+      rows.push({
+        slug: "general-donation",
+        name: "General / Unassigned Donations",
+        status: "active",
+        target_amount: "—",
+        verified_amount: (genStats.cents / 100).toFixed(2),
+        contributor_count: genStats.donors.size,
+      });
+    }
   } else if (type === "financial_summary") {
     title = "Financial Summary (Explicit Status Breakdown)";
     columns = [
