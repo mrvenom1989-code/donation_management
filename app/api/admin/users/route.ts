@@ -8,7 +8,14 @@ import type { AppRole } from "@/types/domain";
 const createUserSchema = z.object({
   full_name: z.string().trim().min(2).max(150),
   email: z.string().trim().email().max(200),
-  password: z.string().min(8).max(128),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128)
+    .refine(
+      (v) => v.trim().length >= 8 && v === v.trim(),
+      "Password must be at least 8 non-space characters with no leading or trailing spaces."
+    ),
   role: z.enum([
     "super_admin",
     "administrator",

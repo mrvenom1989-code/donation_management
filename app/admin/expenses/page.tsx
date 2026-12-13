@@ -10,6 +10,7 @@ interface Campaign {
   id: string;
   name: string;
   slug: string;
+  status?: string;
 }
 
 interface ExpenseRow {
@@ -96,6 +97,7 @@ export default function AdminExpensesPage() {
   const [campaignId, setCampaignId] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Proof attachments & Audit trail inside View / Edit modal
   const [attachments, setAttachments] = useState<
@@ -208,6 +210,7 @@ export default function AdminExpensesPage() {
 
   function openCreateModal() {
     setModalMode("create");
+    setModalError(null);
     setEditingExpense(null);
     setAttachments([]);
     setAttachFile(null);
@@ -226,6 +229,7 @@ export default function AdminExpensesPage() {
 
   function openViewModal(exp: ExpenseRow) {
     setModalMode("view");
+    setModalError(null);
     populateFromExpense(exp);
     setModalOpen(true);
     loadAudit(exp.id);
@@ -234,6 +238,7 @@ export default function AdminExpensesPage() {
 
   function openEditModal(exp: ExpenseRow) {
     setModalMode("edit");
+    setModalError(null);
     populateFromExpense(exp);
     setModalOpen(true);
     loadAudit(exp.id);
@@ -244,6 +249,7 @@ export default function AdminExpensesPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    setModalError(null);
     setMessage(null);
 
     const resolvedCampaignId =
@@ -269,7 +275,7 @@ export default function AdminExpensesPage() {
       const json = await res.json().catch(() => ({}));
       setSubmitting(false);
       if (!res.ok) {
-        setError(json.error || "Failed to update expense.");
+        setModalError(json.error || "Failed to update expense.");
         return;
       }
       setMessage(`Expense ${json.expense.expense_code} updated.`);
@@ -296,7 +302,7 @@ export default function AdminExpensesPage() {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSubmitting(false);
-      setError(json.error || "Failed to record expense.");
+      setModalError(json.error || "Failed to record expense.");
       return;
     }
 
@@ -460,7 +466,7 @@ export default function AdminExpensesPage() {
             )}
           </div>
 
-          <div className="lg:col-span-2 rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm space-y-3">
+          <div className="lg:col-span-2 min-w-0 rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-stone-900">
                 Fund Utilization by Campaign / Purpose
@@ -722,7 +728,7 @@ export default function AdminExpensesPage() {
           <form
             onSubmit={handleSaveModal}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-7 shadow-2xl space-y-4"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-2xl border border-amber-200 bg-white p-5 sm:p-7 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-lg font-bold text-stone-900">
@@ -754,6 +760,15 @@ export default function AdminExpensesPage() {
               </div>
             </div>
 
+            {modalError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
+              >
+                {modalError}
+              </div>
+            )}
+
             {editingExpense && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-stone-50 border border-stone-200 px-3 py-2 text-xs text-stone-600">
                 <span>
@@ -767,8 +782,8 @@ export default function AdminExpensesPage() {
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
+            <div className="grid gap-4 sm:grid-cols-2 min-w-0">
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Expense Date *
                 </label>
@@ -776,17 +791,22 @@ export default function AdminExpensesPage() {
                   required
                   disabled={modalMode === "view"}
                   type="date"
+                  max={new Date().toLocaleDateString("en-CA")}
                   value={expenseDate}
                   onChange={(e) => setExpenseDate(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-600"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Amount ($) *
                 </label>
                 <input
                   required
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  inputMode="decimal"
                   disabled={modalMode === "view"}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
@@ -827,11 +847,26 @@ export default function AdminExpensesPage() {
                     -- Select Campaign / General --
                   </option>
                   <option value="general">General / Unassigned</option>
-                  {campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {editingExpense?.campaign_id &&
+                    !campaigns.some(
+                      (c) => c.id === editingExpense.campaign_id
+                    ) && (
+                      <option value={editingExpense.campaign_id}>
+                        {editingExpense.campaigns?.name ?? "Archived Campaign"}{" "}
+                        (Archived)
+                      </option>
+                    )}
+                  {campaigns
+                    .filter(
+                      (c) =>
+                        c.status !== "draft" ||
+                        c.id === editingExpense?.campaign_id
+                    )
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div className="sm:col-span-2">

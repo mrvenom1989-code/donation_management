@@ -72,7 +72,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
         {/* Desktop navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-2 text-sm shrink-0"
+          className="hidden lg:flex items-center gap-2 text-sm shrink-0"
         >
           <Link
             href="/#campaigns"
@@ -130,7 +130,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="md:hidden rounded-lg p-2 text-stone-700 hover:bg-amber-50 shrink-0"
+          className="lg:hidden rounded-lg p-2 text-stone-700 hover:bg-amber-50 shrink-0"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -140,7 +140,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
       {mobileOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-amber-100 bg-white px-4 py-3 space-y-1 text-sm"
+          className="lg:hidden border-t border-amber-100 bg-white px-4 py-3 space-y-1 text-sm"
         >
           <Link
             href="/#campaigns"

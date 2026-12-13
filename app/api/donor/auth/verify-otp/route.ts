@@ -12,7 +12,14 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const verifySchema = z.object({
   email: z.string().trim().email(),
   otp: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit OTP."),
-  password: z.string().min(8, "Password must be at least 8 characters.").max(128),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128)
+    .refine(
+      (v) => v.trim().length >= 8 && v === v.trim(),
+      "Password must be at least 8 non-space characters with no leading or trailing spaces."
+    ),
 });
 
 export async function POST(request: Request) {

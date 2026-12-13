@@ -579,6 +579,105 @@ async function runBackendRegression() {
   });
   record("RBAC-Auditor", "Auditor blocked from mutating notifications", audNotif.status === 403);
 
+  // Batch 1-2 Defect Regression Checks
+  const wsStaff = await api("/api/admin/users", {
+    method: "POST",
+    cookie: superAdmin.cookie,
+    body: {
+      full_name: "Whitespace Test",
+      email: "qa.ws@sanatanlethbridge.test",
+      password: "        ",
+      role: "auditor",
+    },
+  });
+  record("Security-Validation", "Staff creation rejects whitespace-only password", wsStaff.status === 400);
+
+  const wsDonor = await api("/api/donor/auth/verify-otp", {
+    method: "POST",
+    body: {
+      email: donor1.email,
+      otp: "123456",
+      password: "        ",
+    },
+  });
+  record("Security-Validation", "Donor OTP verify rejects whitespace-only password", wsDonor.status === 400);
+
+  const underscoreSearch = await api("/api/admin/donors?q=qa_nomatch_underscore", {
+    cookie: admin.cookie,
+  });
+  record(
+    "Donors-Search",
+    "Underscore search escapes SQL LIKE wildcard",
+    underscoreSearch.status === 200 && (underscoreSearch.json?.donors?.length ?? 0) === 0
+  );
+
+  const regSlug = `qa-camp-${Date.now()}`;
+  const campCreate = await api("/api/admin/campaigns", {
+    method: "POST",
+    cookie: admin.cookie,
+    body: {
+      name: "QA Regression Campaign",
+      slug: regSlug,
+      target_amount: 1000,
+      start_date: "2026-01-01",
+      end_date: "2026-12-31",
+      status: "active",
+    },
+  });
+  const regCampId = campCreate.json?.campaign?.id;
+  record("Campaigns-CRUD", "Creates campaign with numeric target_amount", campCreate.status === 201);
+
+  if (regCampId) {
+    const campEditNum = await api(`/api/admin/campaigns/${regCampId}`, {
+      method: "PATCH",
+      cookie: admin.cookie,
+      body: { target_amount: 2500 },
+    });
+    record("Campaigns-CRUD", "Updates campaign with numeric target_amount", campEditNum.status === 200);
+
+    const campBadDates = await api(`/api/admin/campaigns/${regCampId}`, {
+      method: "PATCH",
+      cookie: admin.cookie,
+      body: { start_date: "2026-12-31", end_date: "2026-01-01" },
+    });
+    record("Campaigns-Validation", "Rejects campaign end_date < start_date", campBadDates.status === 400);
+
+    const campArchive = await api(`/api/admin/campaigns/${regCampId}`, {
+      method: "PATCH",
+      cookie: admin.cookie,
+      body: { soft_delete: true, deletion_reason: "QA cleanup" },
+    });
+    const campRestore = await api(`/api/admin/campaigns/${regCampId}`, {
+      method: "PATCH",
+      cookie: admin.cookie,
+      body: { restore: true },
+    });
+    record(
+      "Campaigns-Restore",
+      "Archives and restores campaign cleanly",
+      campArchive.status === 200 && campRestore.status === 200
+    );
+
+    // Leave archived after test
+    await api(`/api/admin/campaigns/${regCampId}`, {
+      method: "PATCH",
+      cookie: admin.cookie,
+      body: { soft_delete: true, deletion_reason: "QA test archive" },
+    });
+  }
+
+  const pagedAudit = await api(
+    "/api/admin/reports/export?type=audit_trail&format=json&preview=true&page=1&pageSize=10",
+    { cookie: auditor.cookie }
+  );
+  record(
+    "Reports-Pagination",
+    "Audit trail preview returns pagination metadata",
+    pagedAudit.status === 200 &&
+      typeof pagedAudit.json?.totalPages === "number" &&
+      (pagedAudit.json?.rows?.length ?? 0) <= 10
+  );
+
   // All 8 Reports + Reconciliation
   const reportTypes = [
     "donation_register",

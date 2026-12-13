@@ -30,6 +30,15 @@ export default function AdminDonorsPage() {
   );
   const [submitting, setSubmitting] = useState(false);
 
+  // Edit donor modal state
+  const [editingDonor, setEditingDonor] = useState<Donor | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editMobile, setEditMobile] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
   const loadDonors = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -128,6 +137,43 @@ export default function AdminDonorsPage() {
     await loadDonors();
   }
 
+  function openEditDonor(donor: Donor) {
+    setEditingDonor(donor);
+    setEditName(donor.full_name);
+    setEditMobile(donor.mobile_number);
+    setEditEmail(donor.email);
+    setEditAddress(donor.postal_address ?? "");
+    setModalError(null);
+  }
+
+  async function handleSaveDonorEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDonor) return;
+    setSavingEdit(true);
+    setModalError(null);
+    setMessage(null);
+
+    const res = await fetch(`/api/admin/donors/${editingDonor.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        full_name: editName,
+        mobile_number: editMobile,
+        email: editEmail,
+        postal_address: editAddress,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setSavingEdit(false);
+    if (!res.ok) {
+      setModalError(json.error || "Failed to update donor.");
+      return;
+    }
+    setMessage(`Donor "${json.donor.full_name}" (${json.donor.donor_code}) updated.`);
+    setEditingDonor(null);
+    await loadDonors();
+  }
+
   const canSoftDeleteOrRestore =
     role === "super_admin" || role === "administrator";
 
@@ -165,6 +211,8 @@ export default function AdminDonorsPage() {
               </label>
               <input
                 required
+                minLength={2}
+                maxLength={160}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Donor full name"
@@ -176,7 +224,12 @@ export default function AdminDonorsPage() {
                 Mobile Number *
               </label>
               <input
+                type="tel"
                 required
+                minLength={7}
+                maxLength={30}
+                pattern="^[+]?[0-9\s\-\(\).]{7,30}$"
+                title="Enter a valid phone number (digits, spaces, +, -, parentheses)"
                 value={mobileNumber}
                 onChange={(e) => setMobileNumber(e.target.value)}
                 placeholder="+1 403-555-0199"
@@ -190,6 +243,9 @@ export default function AdminDonorsPage() {
               <input
                 type="email"
                 required
+                maxLength={200}
+                pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
+                title="Enter a valid email address with a domain (e.g. name@example.com)"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="donor@example.com"
@@ -202,6 +258,8 @@ export default function AdminDonorsPage() {
               </label>
               <input
                 required
+                minLength={5}
+                maxLength={500}
                 value={postalAddress}
                 onChange={(e) => setPostalAddress(e.target.value)}
                 placeholder="Street, City, Province, Postal Code"
@@ -315,12 +373,21 @@ export default function AdminDonorsPage() {
                         {d.mobile_number}
                       </td>
                       <td className="px-3 py-2.5">{d.email}</td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap space-x-1.5">
+                        {role !== "auditor" && !d.is_deleted && (
+                          <button
+                            type="button"
+                            onClick={() => openEditDonor(d)}
+                            className="rounded border border-amber-300 px-2.5 py-1.5 text-xs font-medium text-[#8B0000] hover:bg-amber-50"
+                          >
+                            Edit
+                          </button>
+                        )}
                         {canSoftDeleteOrRestore && !d.is_deleted && (
                           <button
                             type="button"
                             onClick={() => void handleSoftDelete(d)}
-                            className="rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                            className="rounded border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                           >
                             Deactivate
                           </button>
@@ -329,7 +396,7 @@ export default function AdminDonorsPage() {
                           <button
                             type="button"
                             onClick={() => void handleRestore(d)}
-                            className="rounded border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                            className="rounded border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
                           >
                             Restore
                           </button>
@@ -343,6 +410,116 @@ export default function AdminDonorsPage() {
           )}
         </section>
       </main>
+
+      {/* Edit Donor Modal */}
+      {editingDonor && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setEditingDonor(null)}
+        >
+          <form
+            onSubmit={handleSaveDonorEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-lg font-bold text-stone-900">
+                Edit Donor {editingDonor.donor_code}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingDonor(null)}
+                className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+              >
+                Close
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+                {modalError}
+              </div>
+            )}
+
+            <div className="grid gap-3">
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={160}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Mobile Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  minLength={7}
+                  maxLength={30}
+                  pattern="^[+]?[0-9\s\-\(\).]{7,30}$"
+                  value={editMobile}
+                  onChange={(e) => setEditMobile(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  maxLength={200}
+                  pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Postal Address *
+                </label>
+                <input
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => setEditingDonor(null)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+              >
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canCreateRole, hasPermission } from "@/lib/permissions/rbac";
 import { generateReceiptPdf } from "@/modules/receipts/pdf";
 import { toCsvBuffer } from "@/modules/reports/export-formats";
+import { computeUtilizationSummary } from "@/modules/expenses/rules";
 
 describe("Security & RBAC Regression Checks", () => {
   it("blocks Donation Manager from reading audit logs and managing super admins", () => {
@@ -71,5 +72,35 @@ describe("Dual Signatory Receipt PDF Regression", () => {
     const header = Buffer.from(bytes.slice(0, 5)).toString("ascii");
     expect(header).toBe("%PDF-");
     expect(bytes.byteLength).toBeGreaterThan(10000);
+  });
+});
+
+describe("Expense Utilization Disambiguation", () => {
+  it("disambiguates duplicate campaign names and marks archived campaigns", () => {
+    const rows = computeUtilizationSummary(
+      [
+        {
+          amount: "100.00",
+          payment_status: "verified",
+          campaign_id: "c-1",
+          campaign_name: "Diwali Fund",
+          campaign_slug: "diwali-2025",
+          campaign_is_deleted: true,
+        },
+        {
+          amount: "200.00",
+          payment_status: "verified",
+          campaign_id: "c-2",
+          campaign_name: "Diwali Fund",
+          campaign_slug: "diwali-2026",
+          campaign_is_deleted: false,
+        },
+      ],
+      []
+    );
+    expect(rows.map((r) => r.label)).toContain("Diwali Fund (diwali-2026)");
+    expect(rows.map((r) => r.label)).toContain(
+      "Diwali Fund (diwali-2025 · Archived)"
+    );
   });
 });

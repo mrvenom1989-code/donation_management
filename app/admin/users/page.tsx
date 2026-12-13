@@ -59,6 +59,12 @@ export default function AdminUsersPage() {
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
+    if (password.trim().length < 8 || password !== password.trim()) {
+      setError(
+        "Temporary password must be at least 8 non-space characters with no leading or trailing spaces."
+      );
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setMessage(null);
@@ -162,6 +168,8 @@ export default function AdminUsersPage() {
               </label>
               <input
                 required
+                minLength={2}
+                maxLength={150}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Full name"
@@ -177,6 +185,7 @@ export default function AdminUsersPage() {
                 name="new_staff_email"
                 autoComplete="off"
                 required
+                maxLength={200}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="staff@sanatanlethbridge.com"
@@ -193,6 +202,9 @@ export default function AdminUsersPage() {
                 autoComplete="new-password"
                 required
                 minLength={8}
+                maxLength={128}
+                pattern="^\S(?:.*\S)?$"
+                title="At least 8 non-space characters with no leading or trailing spaces"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

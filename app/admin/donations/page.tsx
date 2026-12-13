@@ -134,6 +134,7 @@ export default function AdminDonationsAndReceiptsPage() {
   const [overrideConfirmed, setOverrideConfirmed] = useState(false);
   const [editReason, setEditReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Inline New Donor state inside modal
   const [creatingNewDonor, setCreatingNewDonor] = useState(false);
@@ -237,6 +238,7 @@ export default function AdminDonationsAndReceiptsPage() {
 
   function openCreateModal(prefill?: DonationRequestRow) {
     setModalMode("create");
+    setModalError(null);
     setEditingDonation(null);
     setDonationAuditLogs([]);
     setCreatingNewDonor(false);
@@ -278,6 +280,7 @@ export default function AdminDonationsAndReceiptsPage() {
 
   function openViewModal(dn: DonationRow) {
     setModalMode("view");
+    setModalError(null);
     populateFromDonation(dn);
     setModalOpen(true);
     if (role === "super_admin" || role === "administrator" || role === "auditor") {
@@ -297,6 +300,7 @@ export default function AdminDonationsAndReceiptsPage() {
 
   function openEditModal(dn: DonationRow) {
     setModalMode("edit");
+    setModalError(null);
     populateFromDonation(dn);
     setModalOpen(true);
     if (role === "super_admin" || role === "administrator" || role === "auditor") {
@@ -318,6 +322,7 @@ export default function AdminDonationsAndReceiptsPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    setModalError(null);
     setMessage(null);
 
     const resolvedCampaignId =
@@ -344,7 +349,7 @@ export default function AdminDonationsAndReceiptsPage() {
       const json = await res.json().catch(() => ({}));
       setSubmitting(false);
       if (!res.ok) {
-        setError(json.error || "Failed to update donation.");
+        setModalError(json.error || "Failed to update donation.");
         return;
       }
       setMessage("Donation updated.");
@@ -369,7 +374,7 @@ export default function AdminDonationsAndReceiptsPage() {
       const donorJson = await donorRes.json().catch(() => ({}));
       if (!donorRes.ok) {
         setSubmitting(false);
-        setError(
+        setModalError(
           donorJson.duplicateWarning
             ? "A donor with this email or mobile already exists. Switch off '+ New Donor' and select them from the list."
             : donorJson.error || "Failed to create donor."
@@ -400,7 +405,7 @@ export default function AdminDonationsAndReceiptsPage() {
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(json.error || "Failed to record donation.");
+      setModalError(json.error || "Failed to record donation.");
       return;
     }
 
@@ -700,7 +705,7 @@ export default function AdminDonationsAndReceiptsPage() {
   async function handleUploadAttachment() {
     if (!editingDonation || !attachFile) return;
     setUploadingAtt(true);
-    setError(null);
+    setModalError(null);
     const fd = new FormData();
     fd.set("donation_id", editingDonation.id);
     fd.set("file", attachFile);
@@ -711,7 +716,7 @@ export default function AdminDonationsAndReceiptsPage() {
     const json = await res.json().catch(() => ({}));
     setUploadingAtt(false);
     if (!res.ok) {
-      setError(json.error || "Attachment upload failed.");
+      setModalError(json.error || "Attachment upload failed.");
       return;
     }
     setAttachFile(null);
@@ -734,7 +739,7 @@ export default function AdminDonationsAndReceiptsPage() {
       : 0;
     eligiblePreview = formatCadFromCents(Math.max(0, giftCents - advCents));
   } catch {
-    eligiblePreview = "Invalid";
+    eligiblePreview = "$0.00";
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^#/, "");
@@ -1136,7 +1141,7 @@ export default function AdminDonationsAndReceiptsPage() {
               <table className="min-w-full divide-y divide-stone-200 text-sm">
                 <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase text-stone-600">
                   <tr>
-                    <th className="px-3 py-2.5">Receipt #</th>
+                    <th className="pl-4 pr-3 py-2.5 whitespace-nowrap">Receipt #</th>
                     <th className="px-3 py-2.5">Gift Date</th>
                     <th className="px-3 py-2.5">Donor</th>
                     <th className="px-3 py-2.5">Campaign</th>
@@ -1156,7 +1161,7 @@ export default function AdminDonationsAndReceiptsPage() {
                     );
                     return (
                       <tr key={dn.id}>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-xs">
+                        <td className="pl-4 pr-3 py-2.5 whitespace-nowrap text-xs">
                           {issuedRec ? (
                             <span className="font-mono font-bold text-[#8B0000]">
                               {issuedRec.receipt_number}
@@ -1330,7 +1335,7 @@ export default function AdminDonationsAndReceiptsPage() {
           <form
             onSubmit={handleSaveModal}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-7 shadow-2xl space-y-4"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-2xl border border-amber-200 bg-white p-5 sm:p-7 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-lg font-bold text-stone-900">
@@ -1360,6 +1365,15 @@ export default function AdminDonationsAndReceiptsPage() {
               </div>
             </div>
 
+            {modalError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
+              >
+                {modalError}
+              </div>
+            )}
+
             {editingDonation && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-stone-50 border border-stone-200 px-3 py-2 text-xs text-stone-600">
                 <span>
@@ -1373,8 +1387,8 @@ export default function AdminDonationsAndReceiptsPage() {
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
+            <div className="grid gap-4 sm:grid-cols-2 min-w-0">
+              <div className="sm:col-span-2 min-w-0">
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-stone-700">
                     Donor *
@@ -1392,9 +1406,10 @@ export default function AdminDonationsAndReceiptsPage() {
                   )}
                 </div>
                 {creatingNewDonor ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 grid gap-3 sm:grid-cols-2 min-w-0">
                     <input
                       required
+                      maxLength={120}
                       value={newDonorName}
                       onChange={(e) => setNewDonorName(e.target.value)}
                       placeholder="Full Name *"
@@ -1402,6 +1417,8 @@ export default function AdminDonationsAndReceiptsPage() {
                     />
                     <input
                       required
+                      type="tel"
+                      maxLength={20}
                       value={newDonorMobile}
                       onChange={(e) => setNewDonorMobile(e.target.value)}
                       placeholder="Mobile Number *"
@@ -1410,6 +1427,7 @@ export default function AdminDonationsAndReceiptsPage() {
                     <input
                       required
                       type="email"
+                      maxLength={254}
                       value={newDonorEmail}
                       onChange={(e) => setNewDonorEmail(e.target.value)}
                       placeholder="Email Address *"
@@ -1417,6 +1435,7 @@ export default function AdminDonationsAndReceiptsPage() {
                     />
                     <input
                       required
+                      maxLength={300}
                       value={newDonorAddress}
                       onChange={(e) => setNewDonorAddress(e.target.value)}
                       placeholder="Postal Address (for CRA receipt) *"
@@ -1444,7 +1463,7 @@ export default function AdminDonationsAndReceiptsPage() {
                 )}
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Campaign / Purpose *
                 </label>
@@ -1459,14 +1478,29 @@ export default function AdminDonationsAndReceiptsPage() {
                     -- Select Campaign / Purpose --
                   </option>
                   <option value="general">General Donation</option>
-                  {campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {editingDonation?.campaign_id &&
+                    !campaigns.some(
+                      (c) => c.id === editingDonation.campaign_id
+                    ) && (
+                      <option value={editingDonation.campaign_id}>
+                        {editingDonation.campaigns?.name ?? "Archived Campaign"}{" "}
+                        (Archived)
+                      </option>
+                    )}
+                  {campaigns
+                    .filter(
+                      (c) =>
+                        c.status !== "draft" ||
+                        c.id === editingDonation?.campaign_id
+                    )
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
                 </select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Date Gift Received *
                 </label>
@@ -1474,17 +1508,22 @@ export default function AdminDonationsAndReceiptsPage() {
                   required
                   disabled={modalMode === "view"}
                   type="date"
+                  max={new Date().toLocaleDateString("en-CA")}
                   value={donationDate}
                   onChange={(e) => setDonationDate(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-600 disabled:cursor-not-allowed"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Amount of Gift ($) *
                 </label>
                 <input
                   required
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  inputMode="decimal"
                   disabled={
                     modalMode === "view" ||
                     (isEditingProtected && !overrideConfirmed)
@@ -1495,11 +1534,15 @@ export default function AdminDonationsAndReceiptsPage() {
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-600 disabled:cursor-not-allowed"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Advantage Received by Donor ($)
                 </label>
                 <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
                   disabled={
                     modalMode === "view" ||
                     (isEditingProtected && !overrideConfirmed)

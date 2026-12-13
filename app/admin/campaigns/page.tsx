@@ -14,17 +14,22 @@ const STATUS_OPTIONS: CampaignStatus[] = [
 ];
 
 function toSlug(value: string): string {
-  return value
+  const ascii = value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  return ascii;
 }
 
 export default function AdminCampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [includeDeleted, setIncludeDeleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   // Create form state
@@ -52,7 +57,8 @@ export default function AdminCampaignsPage() {
   const loadCampaigns = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/admin/campaigns");
+    const qs = includeDeleted ? "?includeDeleted=true" : "";
+    const res = await fetch(`/api/admin/campaigns${qs}`);
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError(json.error || "Unable to load campaigns.");
@@ -61,7 +67,7 @@ export default function AdminCampaignsPage() {
     }
     setCampaigns(json.campaigns ?? []);
     setLoading(false);
-  }, []);
+  }, [includeDeleted]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -69,9 +75,10 @@ export default function AdminCampaignsPage() {
 
   function openEditModal(c: Campaign) {
     setEditing(c);
+    setModalError(null);
     setEditName(c.name);
     setEditSlug(c.slug);
-    setEditTarget(c.target_amount);
+    setEditTarget(String(c.target_amount));
     setEditStartDate(c.start_date ?? "");
     setEditEndDate(c.end_date ?? "");
     setEditStatus(c.status);
@@ -80,16 +87,23 @@ export default function AdminCampaignsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (startDate && endDate && endDate < startDate) {
+      setError("End date cannot be earlier than start date.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setMessage(null);
+
+    const resolvedSlug =
+      slug || toSlug(name) || `campaign-${Date.now().toString(36)}`;
 
     const res = await fetch("/api/admin/campaigns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
-        slug: slug || toSlug(name),
+        slug: resolvedSlug,
         target_amount: targetAmount,
         start_date: startDate || null,
         end_date: endDate || null,
@@ -119,8 +133,12 @@ export default function AdminCampaignsPage() {
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editing) return;
+    if (editStartDate && editEndDate && editEndDate < editStartDate) {
+      setModalError("End date cannot be earlier than start date.");
+      return;
+    }
     setSavingEdit(true);
-    setError(null);
+    setModalError(null);
     setMessage(null);
 
     const res = await fetch(`/api/admin/campaigns/${editing.id}`, {
@@ -129,7 +147,7 @@ export default function AdminCampaignsPage() {
       body: JSON.stringify({
         name: editName,
         slug: editSlug,
-        target_amount: editTarget,
+        target_amount: String(editTarget).trim(),
         start_date: editStartDate || null,
         end_date: editEndDate || null,
         status: editStatus,
@@ -140,12 +158,28 @@ export default function AdminCampaignsPage() {
     setSavingEdit(false);
 
     if (!res.ok) {
-      setError(json.error || "Failed to update campaign.");
+      setModalError(json.error || "Failed to update campaign.");
       return;
     }
 
     setMessage(`Campaign "${json.campaign.name}" updated.`);
     setEditing(null);
+    await loadCampaigns();
+  }
+
+  async function handleRestore(campaign: Campaign) {
+    setError(null);
+    const res = await fetch(`/api/admin/campaigns/${campaign.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restore: true, deletion_reason: "Restored by admin" }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Failed to restore campaign.");
+      return;
+    }
+    setMessage(`Campaign "${campaign.name}" restored.`);
     await loadCampaigns();
   }
 
@@ -261,6 +295,9 @@ export default function AdminCampaignsPage() {
                 Target Amount ($) *
               </label>
               <input
+                type="number"
+                step="0.01"
+                min="1"
                 required
                 value={targetAmount}
                 onChange={(e) => setTargetAmount(e.target.value)}
@@ -329,9 +366,19 @@ export default function AdminCampaignsPage() {
         </form>
 
         <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-          <h2 className="text-lg font-bold text-stone-900">
-            Existing Campaigns
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-stone-900">
+              Existing Campaigns
+            </h2>
+            <label className="flex items-center gap-1.5 text-xs text-stone-600">
+              <input
+                type="checkbox"
+                checked={includeDeleted}
+                onChange={(e) => setIncludeDeleted(e.target.checked)}
+              />
+              Show archived
+            </label>
+          </div>
           {loading ? (
             <p className="text-sm text-stone-500">Loading campaigns...</p>
           ) : campaigns.length === 0 ? (
@@ -344,43 +391,62 @@ export default function AdminCampaignsPage() {
                   className="py-4 flex flex-wrap items-center justify-between gap-4"
                 >
                   <div>
-                    <p className="font-semibold text-stone-900">{c.name}</p>
+                    <p className="font-semibold text-stone-900">
+                      {c.name}
+                      {c.is_deleted && (
+                        <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
+                          Archived
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-stone-500">
                       Target: ${c.target_amount} &middot; Slug: {c.slug}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(c)}
-                      className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-[#8B0000] hover:bg-amber-100"
-                    >
-                      Edit
-                    </button>
-                    <select
-                      value={c.status}
-                      onChange={(e) =>
-                        void handleStatusChange(
-                          c.id,
-                          e.target.value as CampaignStatus
-                        )
-                      }
-                      aria-label={`Status for ${c.name}`}
-                      className="rounded-md border border-stone-300 px-2.5 py-1 text-xs"
-                    >
-                      {STATUS_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => void handleSoftDelete(c)}
-                      className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
-                    >
-                      Archive
-                    </button>
+                    {!c.is_deleted ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(c)}
+                          className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-[#8B0000] hover:bg-amber-100"
+                        >
+                          Edit
+                        </button>
+                        <select
+                          value={c.status}
+                          onChange={(e) =>
+                            void handleStatusChange(
+                              c.id,
+                              e.target.value as CampaignStatus
+                            )
+                          }
+                          aria-label={`Status for ${c.name}`}
+                          className="rounded-md border border-stone-300 px-2.5 py-1.5 text-xs"
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => void handleSoftDelete(c)}
+                          className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                        >
+                          Archive
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleRestore(c)}
+                        className="rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                      >
+                        Restore
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -419,6 +485,12 @@ export default function AdminCampaignsPage() {
               </button>
             </div>
 
+            {modalError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+                {modalError}
+              </div>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
@@ -447,6 +519,9 @@ export default function AdminCampaignsPage() {
                   Target Amount ($) *
                 </label>
                 <input
+                  type="number"
+                  step="0.01"
+                  min="1"
                   required
                   value={editTarget}
                   onChange={(e) => setEditTarget(e.target.value)}

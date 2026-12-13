@@ -41,6 +41,27 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 11 — 2026-12-13 (QA Defect Remediation: Validation, Workflows, Responsive UI & Accessibility)
+
+### Completed Work
+- **Security & Validation**:
+  - Added `supabase/migrations/0013_fix_recent_donations_draft_filter.sql` (applied in Supabase SQL Editor; `public_recent_donations` masks `campaign_name` for draft/deleted campaigns to `'General Donation'`).
+  - Rejected whitespace-only / leading-trailing-space passwords in `POST /api/admin/users`, `POST /api/donor/auth/verify-otp`, and `/admin/users` UI.
+  - Escaped `%`, `_`, and `\` in `GET /api/admin/donors` search so `_` matches literally rather than acting as a single-char wildcard.
+  - Enforced `target_amount > 0`, `end_date >= start_date`, and friendly `409` duplicate-slug errors in `/api/admin/campaigns` and `/api/admin/campaigns/[id]`.
+- **Admin Portal & Workflows**:
+  - Added **Edit Donor** modal in `/admin/donors` (`PATCH /api/admin/donors/[id]`) and modal-local `modalError` alert banners inside Donation, Expense, Donor, and Campaign modals.
+  - Added `Show archived` toggle + `Restore` workflow for Campaigns (`?includeDeleted=true`, `restore: true`).
+  - Excluded `draft` campaigns from Donation/Expense creation selectors while preserving `(Archived)` campaign labels on historical edits; disambiguated duplicate/archived campaign names in Fund Utilization (`modules/expenses/rules.ts`).
+  - Added `page`/`pageSize` pagination and raised `audit_trail` query limit to `1000` in `/api/admin/reports/export` and `/admin/reports`.
+  - Added `NFKD` normalization + fallback slugs in `/admin/campaigns` and `/admin/events`, numeric currency inputs (`type="number" step="0.01"`), local calendar date bounds (`max={toLocaleDateString("en-CA")}`), HTML5 `/v`-safe phone/email/length constraints, and modal-local attachment upload errors.
+- **Responsive UI & Accessibility**:
+  - Updated `PublicHeader.tsx` desktop nav breakpoint from `md:` to `lg:` (`1024px`) to avoid tablet header crowding.
+  - Added `Escape`-to-close and `min-h-[40px]` tap targets in `AdminTopBar.tsx` mobile drawer.
+  - Added `min-w-0` on grid/chart/table wrappers (`AdminAnalyticsSection.tsx`, `/admin/expenses`, `/admin/reports`, `/admin/donations` modals) and fixed `RECEIPT #` left-edge padding.
+- **Verification**:
+  - Updated `tests/regression-security.test.ts` (`33/33` Vitest tests) and `scripts/regression-suite.mjs` (`87/87` checks); `typecheck`, `lint`, and unit tests passed after final retrospective fixes.
+
 ## Session 10 — 2026-12-12 (Full-Stack QA Security Audit & Reusable Regression Test Bed)
 
 ### Completed Work

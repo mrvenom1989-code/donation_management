@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   }
 
   if (query) {
-    const escaped = query.replace(/[%_]/g, "");
+    const escaped = query.replace(/[,()]/g, "").replace(/[%_\\]/g, "\\$&");
     dbQuery = dbQuery.or(
       `full_name.ilike.%${escaped}%,mobile_number.ilike.%${escaped}%,email.ilike.%${escaped}%,donor_code.ilike.%${escaped}%`
     );

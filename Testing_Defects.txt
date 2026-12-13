@@ -1,0 +1,155 @@
+List of Defects:
+
+***********************  Phase 2 *************************
+
+
+Phase 2 – Read-only Functional Testing
+Test navigation, search, filters, sorting, pagination and data display.
+
+
+DEF-P2-01 (Medium): Archived campaigns (Regression Campaign, QA Temple Hall Renovation) are omitted from /admin/donations dropdowns, causing the View modal to misdisplay "General Donation".
+
+  
+DEF-P2-02 (Low): Left-edge clipping (35px) on RECEIPT # and cancelled receipt numbers at 1280×800 on /admin/donations.
+
+  
+DEF-P2-03 (Medium): Duplicate campaign labels without disambiguation in Fund Utilization by Campaign / Purpose (/admin/expenses).
+
+  
+DEF-P2-04 (Medium): Audit Trail preview on /admin/reports caps at 200 of 215 rows with no pagination and right-edge column clipping at 1280×800.
+
+  
+DEF-P2-05 (Low): No Show Archived toggle or API visibility to view/restore archived campaigns on /admin/campaigns
+
+
+
+I would prioritize the defects as follows for Phase 2:
+1. DEF-P2-01 – Investigate first because incorrect campaign information is displayed.
+2. DEF-P2-04 – Investigate audit record visibility and completeness.
+3. DEF-P2-03 – Verify campaign identification in financial reporting.
+4. DEF-P2-05 – Check archive management workflow.
+5. DEF-P2-02 – Fix visual clipping.
+ 
+ 
+ 
+####################### End of Phase 2  ###################### 
+
+
+
+
+********************** Phase 3 *******************************
+
+Phase 3 – Form Validation Testing
+Test mandatory fields, dropdowns, formats and input validations using safe test data.
+ 
+ 
+DEF-P3-01 (High): Amount of Gift ($) * & Advantage Received ($) on Record New Donation use unconstrained text inputs (type=null, min=null, step=null), accepting -50, 100.999, "abc", and -10 as HTML5 :valid and breaking the live UI summary (Eligible Amount: Invalid CAD, Advantage: $-10).
+
+  
+DEF-P3-02 (Medium): Expense Amount ($) * accepts 0, -50, 150.999, and "abc" as :valid client-side.
+
+  
+DEF-P3-03 (Medium): Campaign Target Amount ($) * accepts 0, -100, 100.999, and "abc" as :valid client-side (final_step_271.png).
+
+  
+DEF-P3-04 (Medium): Campaign Start Date > End Date (12/31/2026 > 01/01/2026) passes client-side validation with no error.
+
+  
+DEF-P3-05 (Low): Non-ASCII Unicode Campaign Name * ("दीवाली फंड") blanks required URL Slug *, while Publish Community Event lacks auto-slug generation altogether.
+
+  
+DEF-P3-06 (Low): Temporary Password (min 8 chars) * accepts 8 spaces ("        ") as :valid client-side.
+
+  
+DEF-P3-07 (Low): Missing maxlength on text fields, type="tel"/pattern on Donor Mobile Number * (accepts "abcdefghij"), TLD check on Email ("a@b"), and future-date bounds (2099-12-31) on historical Gift/Expense dates.
+
+
+I would prioritize the defects as follows for Phase 3:
+Priority	Defect			Why it matters
+1			DEF-P3-01	Incorrect donation calculations and financial amounts
+2			DEF-P3-02	Invalid expense amounts
+3			DEF-P3-03	Invalid campaign targets
+4			DEF-P3-04	Incorrect campaign date ranges
+5			DEF-P3-07	Weak field validation
+6			DEF-P3-06	Password whitespace validation
+7			DEF-P3-05	Campaign slug generation
+
+
+############################# End of Phase 3 #############################
+
+
+***************************** Phase 4 **********************************
+
+Phase 4 – Controlled CRUD
+Create, Read and Update first. Delete requires separate approval.
+
+
+DEF-P4-01 (High): Edit Campaign fails (HTTP 400, target_amount: Expected string, received number) unless Target Amount is re-typed, with the error banner hidden behind the modal backdrop.
+
+  
+DEF-P4-02 (High): POST /api/admin/users accepts an 8-space password ("        ") and returns HTTP 201 (QA_TEST_PHASE4_WsPwd).
+
+  
+DEF-P4-03 (Medium): draft campaigns are selectable in Donations/Expenses and exposed on the public / Recent Donors feed (Anonymous Well-Wisher · QA_TEST_PHASE4_Campaign_001).
+
+  
+DEF-P4-04 (Medium): /admin/donors has no Edit action despite the /admin dashboard description.
+
+  
+DEF-P4-05–DEF-P4-07 (Low): Donor search returns 0 rows on underscore (_) queries, raw PostgreSQL constraint errors leak on Campaigns, and modal HTTP 400 banners render behind modal overlays.
+
+
+I would prioritise the new defects as follows:
+Defect	Severity	My assessment
+DEF-P4-02: 8-space password accepted by API	High	Critical input-validation/security concern
+DEF-P4-03: Draft campaign exposed publicly	Medium*	Potential publication and data-exposure issue
+DEF-P4-01: Campaign edit fails with HTTP 400	High	Core edit workflow is unreliable
+DEF-P4-06: PostgreSQL constraint errors exposed	Low*	Information disclosure; review actual error details
+DEF-P4-07: Error banners hidden behind modal	Low	Makes errors difficult to understand
+DEF-P4-04: Donor Edit action missing	Medium	Possible mismatch between documented and actual functionality
+DEF-P4-05: Underscore donor search fails	Low	Search functionality defect
+
+*I would reassess DEF-P4-03 and DEF-P4-06 after examining the evidence. Public exposure of unpublished campaign information may warrant a higher severity depending on what information is exposed.
+
+Two defects deserve immediate attention:
+- DEF-P4-02: The API accepted an eight-space password and created a user. Do not use QA_TEST_PHASE4_WsPwd to log in or assign it to anyone. Keep it isolated as a QA test account. Do not expose its credentials in screenshots or reports.
+- DEF-P4-03: A draft campaign appeared in the public Recent Donors feed. This suggests that the public-facing feed may not be filtering unpublished campaigns correctly. Keep this defect open and avoid using real donor information during further testing.
+
+
+Draft campaign exposure is confirmed
+Important public-facing defect
+TC-P4-07 initially confirmed that the draft campaign was hidden from the public campaign page.
+
+However, TC-P4-22 shows that after the linked donation became verified, the homepage Recent Donors feed displayed:
+
+Anonymous Well-Wisher · QA_TEST_PHASE4_Campaign_001 · $150.50
+
+This suggests the public Recent Donors feed is not applying the campaign publication-status restriction.
+
+Keep DEF-P4-03 open. I would consider raising its priority if unpublished campaign names are considered confidential by the application owner.
+
+
+
+
+************************** Phase 7 *********************
+
+
+Phase 7: 
+UI and responsive testing
+
+DEF-P7-01 (High): View Donation Record modal renders at 672px wide on 360×800 mobile (body=847px), pushing Close off-screen (x=508px).
+
+  
+DEF-P7-02 (High): /admin/expenses Fund Utilization table lacks an overflow-x-auto wrapper, causing page-level horizontal overflow across mobile (+83px at 360×800, +53px at 390×844, +13px at 430×932) and clipping Recorded Expenses (final_step_528.png).
+
+  
+DEF-P7-03 (Medium): /admin/reports overflows horizontally (+79.2px) at 768×1024 due to 758px-wide SVG bar charts (final_step_495.png).
+
+  
+DEF-P7-04 (Medium): Public header keeps 6 inline links at 768×1024, squeezing the brand title to 118px ("SANA...").
+
+  
+DEF-P7-05 (Medium): Expense Register (+85px Desktop, +228..+484px Tablet), Donors (+134px at 768), and Users (+101px at 768) clip action buttons off-screen at initial scroll.
+
+  
+DEF-P7-06 & DEF-P7-07 (Low): Admin hamburger drawer ignores Escape, and mobile action/export/menu buttons are 26–36px tall (< 44×44px).

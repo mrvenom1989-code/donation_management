@@ -28,6 +28,8 @@ const querySchema = z.object({
   endDate: z.string().optional(),
   paymentStatus: z.string().optional(),
   paymentMethod: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(10).max(200).default(50),
 });
 
 function formatActionLabel(action: string): string {
@@ -113,6 +115,8 @@ export async function GET(request: Request) {
     endDate: searchParams.get("endDate") || undefined,
     paymentStatus: searchParams.get("paymentStatus") || undefined,
     paymentMethod: searchParams.get("paymentMethod") || undefined,
+    page: searchParams.get("page") || undefined,
+    pageSize: searchParams.get("pageSize") || undefined,
   });
 
   if (!parsed.success) {
@@ -130,6 +134,8 @@ export async function GET(request: Request) {
     endDate,
     paymentStatus,
     paymentMethod,
+    page,
+    pageSize,
   } = parsed.data;
 
   let title = "SHSSA Report";
@@ -390,7 +396,7 @@ export async function GET(request: Request) {
         "id, created_at, actor_id, actor_role, action, entity_type, previous_values, new_values, reason"
       )
       .order("created_at", { ascending: false })
-      .limit(300);
+      .limit(1000);
     if (startDate) q = q.gte("created_at", `${startDate}T00:00:00Z`);
     if (endDate) q = q.lte("created_at", `${endDate}T23:59:59Z`);
     const { data } = await q;
@@ -425,11 +431,17 @@ export async function GET(request: Request) {
   }
 
   if (preview === "true" || format === "json") {
+    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
     return NextResponse.json({
       title,
       columns,
-      rows: rows.slice(0, 200),
+      rows: rows.slice(start, start + pageSize),
       totalRows: rows.length,
+      page: safePage,
+      pageSize,
+      totalPages,
     });
   }
 

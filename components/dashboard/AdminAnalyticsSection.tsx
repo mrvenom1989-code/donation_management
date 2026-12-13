@@ -98,7 +98,7 @@ export function AdminAnalyticsSection() {
 
       {/* Compact, Aesthetic Charts */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm">
+        <div className="min-w-0 rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm">
           <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600 mb-3">
             Monthly Verified Collection ($)
           </h2>
@@ -134,7 +134,7 @@ export function AdminAnalyticsSection() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm">
+        <div className="min-w-0 rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm">
           <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600 mb-3">
             Verified Collection by Payment Method ($)
           </h2>

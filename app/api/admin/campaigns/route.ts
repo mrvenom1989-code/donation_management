@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { hasPermission } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 
 const createCampaignSchema = z.object({
@@ -12,25 +13,35 @@ const createCampaignSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Slug must contain lowercase letters, numbers, or hyphens."),
   description: z.string().trim().max(2000).optional().nullable(),
   target_amount: z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,2})?$/, "Invalid target amount format."),
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).trim())
+    .pipe(z.string().regex(/^\d+(\.\d{1,2})?$/, "Invalid target amount format.")),
   start_date: z.string().trim().optional().nullable(),
   end_date: z.string().trim().optional().nullable(),
   status: z.enum(["draft", "active", "paused", "completed", "closed"]).default("draft"),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAuthenticatedPermission("campaign:read_all");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const { data, error } = await auth.supabase
+  const { searchParams } = new URL(request.url);
+  const includeDeleted =
+    searchParams.get("includeDeleted") === "true" &&
+    hasPermission(auth.actor.role, "audit:read");
+
+  let dbQuery = auth.supabase
     .from("campaigns")
     .select("*")
-    .eq("is_deleted", false)
     .order("created_at", { ascending: false });
+
+  if (!includeDeleted) {
+    dbQuery = dbQuery.eq("is_deleted", false);
+  }
+
+  const { data, error } = await dbQuery;
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
@@ -54,6 +65,19 @@ export async function POST(request: Request) {
   }
 
   const payload = parsed.data;
+  if (Number(payload.target_amount) <= 0) {
+    return NextResponse.json(
+      { error: "Target amount must be greater than zero." },
+      { status: 400 }
+    );
+  }
+  if (payload.start_date && payload.end_date && payload.end_date < payload.start_date) {
+    return NextResponse.json(
+      { error: "End date cannot be earlier than start date." },
+      { status: 400 }
+    );
+  }
+
   const { data, error } = await auth.supabase
     .from("campaigns")
     .insert({
@@ -71,7 +95,13 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error.code === "23505" || /campaigns_slug_key|duplicate key/i.test(error.message)) {
+      return NextResponse.json(
+        { error: "A campaign with this URL slug already exists. Please choose a different slug." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "Unable to create campaign." }, { status: 400 });
   }
 
   await auth.supabase.from("audit_logs").insert({

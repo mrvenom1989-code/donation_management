@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -20,6 +20,15 @@ const NAV_ITEMS = [
 export function AdminTopBar({ title }: { title: string }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   async function handleSignOut() {
     const supabase = createSupabaseBrowserClient();
@@ -94,7 +103,7 @@ export function AdminTopBar({ title }: { title: string }) {
               key={href}
               href={href}
               onClick={() => setMobileOpen(false)}
-              className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+              className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
             >
               {label}
             </Link>
@@ -102,14 +111,14 @@ export function AdminTopBar({ title }: { title: string }) {
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-md px-3 py-2 text-[#8B0000] hover:bg-amber-50 font-medium"
+            className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-[#8B0000] hover:bg-amber-50 font-medium"
           >
             Public Site
           </Link>
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-left text-stone-700 hover:bg-stone-50 font-medium"
+            className="mt-2 flex min-h-[40px] w-full items-center rounded-md border border-stone-300 px-3 py-2 text-left text-stone-700 hover:bg-stone-50 font-medium"
           >
             Sign Out
           </button>

@@ -17,11 +17,14 @@ interface AdminEvent {
 }
 
 function toSlug(value: string): string {
-  return value
+  const base = value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  return base || (value.trim() ? `event-${Date.now().toString(36)}` : "");
 }
 
 export default function AdminEventsPage() {

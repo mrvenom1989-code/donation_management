@@ -73,11 +73,11 @@ export async function GET(request: Request) {
     expQuery,
     auth.supabase
       .from("expenses")
-      .select("amount, category, campaign_id, is_deleted, campaigns(name)")
+      .select("amount, category, campaign_id, is_deleted, campaigns(name, slug, is_deleted)")
       .eq("is_deleted", false),
     auth.supabase
       .from("donations")
-      .select("amount, payment_status, campaign_id, is_deleted, campaigns(name)")
+      .select("amount, payment_status, campaign_id, is_deleted, campaigns(name, slug, is_deleted)")
       .eq("is_deleted", false)
       .eq("payment_status", "verified"),
   ]);
@@ -93,6 +93,8 @@ export async function GET(request: Request) {
       category: String(e.category),
       campaign_id: e.campaign_id ? String(e.campaign_id) : null,
       campaign_name: camp?.name ? String(camp.name) : null,
+      campaign_slug: camp?.slug ? String(camp.slug) : null,
+      campaign_is_deleted: Boolean(camp?.is_deleted),
       is_deleted: Boolean(e.is_deleted),
     };
   });
@@ -104,6 +106,8 @@ export async function GET(request: Request) {
       payment_status: String(d.payment_status),
       campaign_id: d.campaign_id ? String(d.campaign_id) : null,
       campaign_name: camp?.name ? String(camp.name) : null,
+      campaign_slug: camp?.slug ? String(camp.slug) : null,
+      campaign_is_deleted: Boolean(camp?.is_deleted),
       is_deleted: Boolean(d.is_deleted),
     };
   });

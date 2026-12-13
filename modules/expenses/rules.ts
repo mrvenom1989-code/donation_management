@@ -16,6 +16,8 @@ export interface ExpenseLike {
   category: string;
   campaign_id: string | null;
   campaign_name?: string | null;
+  campaign_slug?: string | null;
+  campaign_is_deleted?: boolean;
   is_deleted?: boolean;
 }
 
@@ -24,6 +26,8 @@ export interface VerifiedDonationLike {
   payment_status: string;
   campaign_id: string | null;
   campaign_name?: string | null;
+  campaign_slug?: string | null;
+  campaign_is_deleted?: boolean;
   is_deleted?: boolean;
 }
 
@@ -92,14 +96,26 @@ export function computeUtilizationSummary(
 ): UtilizationRow[] {
   const buckets = new Map<
     string,
-    { campaignId: string | null; label: string; donated: number; spent: number }
+    {
+      campaignId: string | null;
+      label: string;
+      slug: string | null;
+      archived: boolean;
+      donated: number;
+      spent: number;
+    }
   >();
 
-  const ensureBucket = (campaignId: string | null, label: string) => {
+  const ensureBucket = (
+    campaignId: string | null,
+    label: string,
+    slug: string | null,
+    archived: boolean
+  ) => {
     const key = campaignId ?? "__general__";
     let b = buckets.get(key);
     if (!b) {
-      b = { campaignId, label, donated: 0, spent: 0 };
+      b = { campaignId, label, slug, archived, donated: 0, spent: 0 };
       buckets.set(key, b);
     }
     return b;
@@ -109,7 +125,9 @@ export function computeUtilizationSummary(
     if (dn.is_deleted || dn.payment_status !== "verified") continue;
     const b = ensureBucket(
       dn.campaign_id,
-      dn.campaign_name ?? (dn.campaign_id ? "Campaign" : "General / Unassigned")
+      dn.campaign_name ?? (dn.campaign_id ? "Campaign" : "General / Unassigned"),
+      dn.campaign_slug ?? null,
+      Boolean(dn.campaign_is_deleted)
     );
     b.donated += parseAmountToCents(String(dn.amount));
   }
@@ -118,20 +136,39 @@ export function computeUtilizationSummary(
     if (exp.is_deleted) continue;
     const b = ensureBucket(
       exp.campaign_id,
-      exp.campaign_name ?? (exp.campaign_id ? "Campaign" : "General / Unassigned")
+      exp.campaign_name ?? (exp.campaign_id ? "Campaign" : "General / Unassigned"),
+      exp.campaign_slug ?? null,
+      Boolean(exp.campaign_is_deleted)
     );
     b.spent += parseAmountToCents(String(exp.amount));
   }
 
+  const labelCounts = new Map<string, number>();
+  for (const b of buckets.values()) {
+    labelCounts.set(b.label, (labelCounts.get(b.label) ?? 0) + 1);
+  }
+
   return Array.from(buckets.values())
-    .map((b) => ({
-      campaignId: b.campaignId,
-      label: b.label,
-      verifiedDonationsCents: b.donated,
-      verifiedDonationsFormatted: formatCadFromCents(b.donated),
-      expensesCents: b.spent,
-      expensesFormatted: formatCadFromCents(b.spent),
-    }))
+    .map((b) => {
+      const hasDupName = (labelCounts.get(b.label) ?? 0) > 1 && b.campaignId;
+      const suffixParts: string[] = [];
+      if (hasDupName) {
+        suffixParts.push(b.slug || b.campaignId!.slice(0, 6));
+      }
+      if (b.archived) {
+        suffixParts.push("Archived");
+      }
+      const displayLabel =
+        suffixParts.length > 0 ? `${b.label} (${suffixParts.join(" · ")})` : b.label;
+      return {
+        campaignId: b.campaignId,
+        label: displayLabel,
+        verifiedDonationsCents: b.donated,
+        verifiedDonationsFormatted: formatCadFromCents(b.donated),
+        expensesCents: b.spent,
+        expensesFormatted: formatCadFromCents(b.spent),
+      };
+    })
     .sort((a, b) => {
       if (a.campaignId === null) return 1;
       if (b.campaignId === null) return -1;

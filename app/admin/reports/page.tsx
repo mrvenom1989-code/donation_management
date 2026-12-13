@@ -20,6 +20,9 @@ interface PreviewData {
   columns: Array<{ key: string; header: string }>;
   rows: Array<Record<string, unknown>>;
   totalRows: number;
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
 }
 
 export default function AdminReportsHubPage() {
@@ -30,6 +33,7 @@ export default function AdminReportsHubPage() {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +53,12 @@ export default function AdminReportsHubPage() {
     setLoading(true);
     setError(null);
     const res = await fetch(
-      `/api/admin/reports/export?${buildParams({ format: "json", preview: "true" })}`
+      `/api/admin/reports/export?${buildParams({
+        format: "json",
+        preview: "true",
+        page: String(page),
+        pageSize: "50",
+      })}`
     );
     const json = await res.json().catch(() => ({}));
     setLoading(false);
@@ -58,7 +67,11 @@ export default function AdminReportsHubPage() {
       return;
     }
     setPreview(json as PreviewData);
-  }, [buildParams]);
+  }, [buildParams, page]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [reportType, startDate, endDate, paymentStatus, paymentMethod]);
 
   useEffect(() => {
     void loadPreview();
@@ -87,7 +100,7 @@ export default function AdminReportsHubPage() {
         <AdminAnalyticsSection />
 
         {/* Interactive Report Viewer & Export Controls */}
-        <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+        <section className="min-w-0 rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="text-xl font-bold text-stone-900">
@@ -218,10 +231,39 @@ export default function AdminReportsHubPage() {
           {loading ? (
             <p className="text-sm text-stone-500">Loading report preview...</p>
           ) : preview ? (
-            <div className="space-y-2">
-              <p className="text-xs text-stone-500">
-                Showing {filteredRows.length} of {preview.totalRows} row(s)
-              </p>
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                <span>
+                  Showing {filteredRows.length} of {preview.totalRows} row(s)
+                  {(preview.totalPages ?? 1) > 1
+                    ? ` · Page ${preview.page ?? page} of ${preview.totalPages}`
+                    : ""}
+                </span>
+                {(preview.totalPages ?? 1) > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={(preview.page ?? page) <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="rounded border border-stone-300 bg-white px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={(preview.page ?? page) >= (preview.totalPages ?? 1)}
+                      onClick={() =>
+                        setPage((p) =>
+                          Math.min(preview.totalPages ?? p + 1, p + 1)
+                        )
+                      }
+                      className="rounded border border-stone-300 bg-white px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="overflow-x-auto rounded-xl border border-stone-200">
                 <table className="min-w-full divide-y divide-stone-200 text-xs sm:text-sm">
                   <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase text-stone-600">
