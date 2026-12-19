@@ -79,7 +79,7 @@ export default function DonorRegisterPage() {
         <div className="mx-auto max-w-6xl px-4 py-3 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/sanatan_nobg.png"
+            src="/images/sanatan_logo_ui.png"
             alt="Sanatan Hindu Society of Southern Alberta logo"
             className="h-10 w-10 shrink-0 object-contain"
           />

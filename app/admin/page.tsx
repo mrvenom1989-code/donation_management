@@ -13,8 +13,9 @@ export default function AdminPortalPage() {
           </h1>
           <p className="text-sm text-stone-600">
             Role-protected portal for Super Admin, Administrator, Donation
-            Manager, and Auditor accounts. All mutations are validated
-            server-side, protected by RLS, and logged in the audit trail.
+            Manager, Campaign Manager, and Auditor accounts. All mutations are
+            validated server-side, protected by RLS, and logged in the audit
+            trail.
           </p>
         </div>
 

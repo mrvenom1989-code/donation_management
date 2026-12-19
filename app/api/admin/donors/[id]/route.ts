@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { assertPermission } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
+import { formatFullName, formatPostalAddress } from "@/lib/utilities/donor-fields";
 
 const updateDonorSchema = z.object({
+  first_name: z.string().trim().min(1).max(80).optional(),
+  last_name: z.string().trim().min(1).max(80).optional(),
   full_name: z.string().trim().min(2).max(160).optional(),
   mobile_number: z.string().trim().min(7).max(30).optional(),
   email: z.string().trim().email().max(200).optional(),
+  address_line1: z.string().trim().min(1).max(200).optional(),
+  address_line2: z.string().trim().max(200).optional().nullable(),
+  city: z.string().trim().min(1).max(100).optional(),
+  province: z.string().trim().min(1).max(100).optional(),
+  postal_code: z.string().trim().min(3).max(20).optional(),
   postal_address: z
     .string()
     .trim()
@@ -73,12 +82,52 @@ export async function PATCH(
   const updates: Record<string, unknown> = {
     updated_by: auth.actor.userId,
   };
-  if (input.full_name !== undefined) updates.full_name = input.full_name;
+  if (input.first_name !== undefined || input.last_name !== undefined) {
+    const nextFirst = (input.first_name ?? existing.first_name ?? "").trim();
+    const nextLast = (input.last_name ?? existing.last_name ?? "").trim();
+    updates.first_name = nextFirst;
+    updates.last_name = nextLast;
+    updates.full_name = formatFullName(nextFirst, nextLast);
+  } else if (input.full_name !== undefined) {
+    updates.full_name = input.full_name;
+  }
   if (input.mobile_number !== undefined) {
     updates.mobile_number = input.mobile_number.replace(/\s+/g, "");
   }
   if (input.email !== undefined) updates.email = input.email.toLowerCase();
-  if (input.postal_address !== undefined) {
+  if (
+    input.address_line1 !== undefined ||
+    input.address_line2 !== undefined ||
+    input.city !== undefined ||
+    input.province !== undefined ||
+    input.postal_code !== undefined
+  ) {
+    const line1 = (input.address_line1 ?? existing.address_line1 ?? "").trim();
+    const line2 =
+      input.address_line2 !== undefined
+        ? input.address_line2?.trim() || null
+        : existing.address_line2 ?? null;
+    const city = (input.city ?? existing.city ?? "").trim();
+    const province = (input.province ?? existing.province ?? "").trim();
+    const postalCode = (input.postal_code ?? existing.postal_code ?? "")
+      .trim()
+      .toUpperCase();
+    updates.address_line1 = line1 || null;
+    updates.address_line2 = line2;
+    updates.city = city || null;
+    updates.province = province || null;
+    updates.postal_code = postalCode || null;
+    updates.postal_address =
+      line1 && city && province && postalCode
+        ? formatPostalAddress({
+            address_line1: line1,
+            address_line2: line2,
+            city,
+            province,
+            postal_code: postalCode,
+          })
+        : input.postal_address || existing.postal_address || null;
+  } else if (input.postal_address !== undefined) {
     updates.postal_address = input.postal_address || null;
   }
 
@@ -119,5 +168,6 @@ export async function PATCH(
     reason: input.reason ?? null,
   });
 
+  revalidatePublicSite();
   return NextResponse.json({ donor: updated });
 }

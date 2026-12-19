@@ -103,7 +103,6 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation:read_all",
     "donation:update",
     "donation:verify",
-    "donation:reverse",
     "donation_request:read_all",
     "donation_request:manage",
     "campaign:read_all",
@@ -114,6 +113,16 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "receipt:send_email",
     "receipt:issue_duplicate",
     "receipt:request_cancellation",
+  ]),
+  campaign_manager: new Set<PermissionAction>([
+    "donor:read_all",
+    "donation:read_all",
+    "donation_request:read_all",
+    "campaign:read_all",
+    "campaign:manage",
+    "expense:read_all",
+    "audit:read",
+    "report:export",
   ]),
   auditor: new Set<PermissionAction>([
     "donor:read_all",
@@ -153,7 +162,13 @@ export function canCreateRole(
   if (!actorRole) return false;
   if (actorRole === "super_admin") return true;
   if (actorRole === "administrator") {
-    return targetRole === "administrator" || targetRole === "donation_manager" || targetRole === "auditor" || targetRole === "donor";
+    return (
+      targetRole === "administrator" ||
+      targetRole === "donation_manager" ||
+      targetRole === "campaign_manager" ||
+      targetRole === "auditor" ||
+      targetRole === "donor"
+    );
   }
   return false;
 }
@@ -163,6 +178,7 @@ export function isStaffRole(role: AppRole | null | undefined): boolean {
     role === "super_admin" ||
     role === "administrator" ||
     role === "donation_manager" ||
+    role === "campaign_manager" ||
     role === "auditor"
   );
 }

@@ -2,6 +2,7 @@ export type AppRole =
   | "super_admin"
   | "administrator"
   | "donation_manager"
+  | "campaign_manager"
   | "auditor"
   | "donor";
 
@@ -57,6 +58,8 @@ export interface AuditTimestamps {
 export interface Profile extends AuditTimestamps, SoftDeleteMetadata {
   id: string;
   role: AppRole;
+  first_name?: string | null;
+  last_name?: string | null;
   full_name: string;
   email: string;
   is_active: boolean;
@@ -66,9 +69,16 @@ export interface Donor extends AuditTimestamps, SoftDeleteMetadata {
   id: string;
   donor_code: string;
   user_id: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   full_name: string;
   mobile_number: string;
   email: string;
+  address_line1?: string | null;
+  address_line2?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
   postal_address: string | null;
   is_email_verified: boolean;
 }

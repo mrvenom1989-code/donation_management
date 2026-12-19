@@ -1,5 +1,19 @@
 import { assertPermission, hasPermission } from "@/lib/permissions/rbac";
+import { parseAmountToCents } from "@/lib/utilities/money";
 import type { AppRole } from "@/types/domain";
+
+/**
+ * Receipts may only be issued for donations strictly greater than $50.00 ($51.00 and above).
+ */
+export const MIN_RECEIPT_AMOUNT_CENTS = 5100;
+
+export function isAmountEligibleForReceipt(amount: string | number): boolean {
+  try {
+    return parseAmountToCents(String(amount)) >= MIN_RECEIPT_AMOUNT_CENTS;
+  } catch {
+    return false;
+  }
+}
 
 export interface ReceiptCancellationDecision {
   alsoReverseDonation: boolean;

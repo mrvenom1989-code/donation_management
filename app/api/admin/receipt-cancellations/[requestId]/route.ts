@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 import { assertPaymentStatusTransition } from "@/modules/donations/rules";
@@ -144,5 +145,6 @@ export async function PATCH(
     }
   }
 
+  revalidatePublicSite();
   return NextResponse.json({ status: input.decision });
 }

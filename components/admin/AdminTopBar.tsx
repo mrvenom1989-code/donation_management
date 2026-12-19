@@ -44,8 +44,11 @@ export function AdminTopBar({ title }: { title: string }) {
         <Link href="/admin" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/sanatan_nobg.png"
+            src="/images/sanatan_logo_ui.png"
             alt="Sanatan Hindu Society of Southern Alberta logo"
+            width={40}
+            height={40}
+            decoding="async"
             className="h-10 w-10 shrink-0 object-contain"
           />
           <div className="min-w-0">

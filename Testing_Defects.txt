@@ -153,3 +153,38 @@ DEF-P7-05 (Medium): Expense Register (+85px Desktop, +228..+484px Tablet), Donor
 
   
 DEF-P7-06 & DEF-P7-07 (Low): Admin hamburger drawer ignores Escape, and mobile action/export/menu buttons are 26–36px tall (< 44×44px).
+
+
+Iteration 2
+
+Key Assessment Summary
+Environment & Deployment Metadata: Tested on https://www.sanatanlethbridge.com (Vercel / Next.js) using Google Chrome 152.0.7977.167 (Windows 10 x64) across all 9 requested viewports (1920×1080 down to 360×800) under the active Super Admin session. Explicit build version, commit hash, and build timestamp were unavailable in the UI, meta tags, and response headers.
+
+
+Test Case Counts (Verified via CSV Cross-Check): 52 total — 31 Pass (59.6%), 16 Fail (30.8%), 2 Blocked (3.8%), 3 Not Tested (5.8%).
+
+
+Previous Defect Regression (19 Tracked):
+13 FIXED: DEF-P2-03, DEF-P2-05, DEF-P3-01, DEF-P3-02, DEF-P3-03, DEF-P3-04, DEF-P3-06, DEF-P4-01, DEF-P4-03, DEF-P4-04, DEF-P4-05, DEF-P4-06, DEF-P4-07.
+5 PARTIALLY FIXED: DEF-P2-01 (View modal fixed; Donations campaign filter dropdown still omits archived campaigns), DEF-P2-02 (left edge aligned at scrollLeft=0; horizontal overflow persists across all 9 viewports — final_step_175.png), DEF-P2-04 (Audit Trail pagination fixed at Page 1 of 7; right-edge column clipping persists — final_step_127.png), DEF-P3-05 (Events auto-slug fixed; Campaigns Unicode slug still blanks), DEF-P3-07 (Donors/Users/Expense Date fixed; other text/donor inputs lack maxlength).
+1 NOT RETESTED: DEF-P4-02 (client pattern fixed under DEF-P3-06; server-side POST /api/admin/users blocked by safety restriction).
+
+
+
+New Defects (10 Total — 0 Critical, 2 High, 6 Medium, 2 Low):
+High: DEF-NB-001 (Public Contributor Leaderboard & Recent Donors overflow at 390×844 / 360×800 and clip amounts — final_step_223.png), DEF-NB-002 (reversed donation Receipt 1003 retains active uncancelled receipt and PDF/Email/Cancel links).
+
+
+Medium: DEF-NB-003 (Payment column displays status instead of method), DEF-NB-004 (/donor?campaign=temple-funds fails to populate/pre-select under staff 403), DEF-NB-005 (/admin/notifications shows 0 unread despite 3 Pending Donation Requests), DEF-NB-006 (/donor Amount lacks type=number/min and Postal Address requirement conflicts with /privacy), DEF-NB-007 (Admin modals ignore Escape and Campaigns/Events lack <main>), DEF-NB-008 (/admin/reports KPI card overflows at 360×800 and header brand truncates across breakpoints).
+
+
+Low: DEF-NB-009 (Reset Filters on Expenses keeps Show Archived checked; partial date clear stalls Reports preview), DEF-NB-010 (unbranded /about 404, Google Drive copy vs Supabase Storage, public header Sign In while staff active, QA records on public feed, and 37-char ID on QA_TEST_PHASE4_WsPwd).
+Financial Reconciliation: Verified Donations ($151,570.00 across 12 records), Pending Donations ($150.50 -> $161.61), Reversed (8 records / $1,090.00 excluded), Active Expenses ($70.25 -> $82.59), Fund Utilization, and Audit Trail (327 -> 335 entries) reconciled with $0.00 variance.
+Protected Phase 4 Records Confirmation: All 8 protected Phase 4 records were verified read-only at the start and end of testing and remained 100% unmodified. All 4 disposable QA_NEWBUILD_TEST_ records remain in place without deletion.
+Tests Blocked / Restricted by Safety & Credentials:
+TC-038 & TC-039 (Blocked): Auditor, Administrator, and Donation Manager RBAC (credentials were not provided in the prompt, and user creation/modification is prohibited).
+TC-051 & TC-052 / DEF-P4-02 API (Not Tested – Safety Restriction): Receipt PDF downloads, CSV/XLSX/PDF report exports, Email receipts, primary Sign Out, Delete/Bulk actions, and server-side user creation.
+TC-050 (Not Tested): Microsoft Edge and Mozilla Firefox (unavailable in this automation environment).
+Overall QA Recommendation
+
+The build shows major validation, CRUD, pagination, and financial reconciliation improvements (13/19 prior defects fixed), but is Not Ready for Release Sign-Off until the two High-severity defects (DEF-NB-002 active receipt links on reversed donations and DEF-NB-001 mobile leaderboard overflow) are resolved and Auditor / non-Super-Admin RBAC is verified. Stopping here and awaiting your review and explicit approval (please share Auditor credentials if you would like me to execute the blocked RBAC tests next).

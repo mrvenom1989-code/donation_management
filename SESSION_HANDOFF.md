@@ -41,6 +41,32 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 12 — 2026-12-19 (Enhancements, Reporting Revamp, Campaign Manager Role, QA Fixes & Performance Optimization)
+
+### Completed Work
+- **Receipt, Donor & Role Enhancements**:
+  - Updated official receipt PDF (`modules/receipts/pdf.ts`): centered institution header, Amount in words mapped to eligible amount, simplified 3-line bottom disclaimer, `public/images/namaste.png` icons, and `$51.00` minimum receipt issuance rule (UI + API + RPC).
+  - Split Donor/User names into mandatory `first_name` + `last_name` and structured donor address (`address_line1`, `address_line2` optional, `city`, `province`, `postal_code`) via `lib/utilities/donor-fields.ts` and `0015_split_names_address_and_campaign_manager_rls.sql`.
+  - Updated duplicate donor detection to compare First Name, Last Name, Email, and Phone.
+  - Added `campaign_manager` role (`0014_add_campaign_manager_role.sql`, `0016_campaign_manager_readonly_rls.sql`): read-only access to donations/donors/expenses/reports like Auditor, plus full Campaign & Event management.
+  - Redesigned Donations table (`/admin/donations`) into 5 responsive columns, added `Show Reversed` checkbox + clickable **Reversed** KPI card, removed `donation:reverse` from `donation_manager`, moved Donor/Campaign/Event creation into role-gated modals, and added styled upload buttons across all file inputs.
+- **Reporting Hub Revamp (`/admin/reports`, `/api/admin/reports/export`)**:
+  - Added `minAmount`/`maxAmount` range filters, `campaignId` filter, totals row (`<tfoot>` + CSV/XLSX/PDF), Scorecard-inspired tabbed responsive layout, `Apply Filters` button with `AbortController`, Campaign `Group By` breakdown views, and Mountain Time day bounds (`lib/utilities/datetime.ts`) for `donor_register` & `audit_trail`.
+  - Extracted filter-driven charts to `components/reports/ReportChartCard.tsx` with top `<LabelList />` data headers and lazy-loaded via `next/dynamic` (`ssr: false`, `h-52` skeleton).
+- **Live QA Defect Fixes**:
+  - Resolved mobile overflow in `LeaderboardTable.tsx` / `RecentDonorsList.tsx` (`DEF-NB-001`), reversed-donation active receipt warning & hidden Email (`DEF-NB-002`), payment method badge (`DEF-NB-003`), `/donor` Amount input validation (`DEF-NB-006`), `<main>` landmarks + `Escape` modal close (`DEF-NB-007`), archived campaigns in Donations filter (`DEF-P2-01`), Unicode slug fallback in Campaigns (`DEF-P3-05`), and Expenses Reset Filters (`DEF-NB-009`).
+- **Performance Optimization & Async Donor Lookup**:
+  - Generated crisp `160×160` `public/images/sanatan_logo_ui.png` (`47 KB`, down from `1.52 MB` `sanatan_nobg.png`) and `public/images/ayodhya-ram-mandir-hero.webp` (`113 KB`, down from `850 KB`); kept `sanatan_nobg.png` for PDF receipts.
+  - Added 250ms debounce on `/admin/donors` search and route-transition skeletons (`app/admin/loading.tsx`, `app/(public)/loading.tsx`).
+  - Consolidated `/admin/donations` initial mount via `?includeRef=true` (isolated per-query error handling) and `/admin/reports` initial preview via `?includeCampaigns=true`.
+  - Tightened `POST /api/admin/receipt-settings` from `"campaign:manage"` to `"receipt:approve_cancellation"` (Admin / Super Admin only; verified `campaign_manager` receives `403`).
+  - Added `components/admin/DonorSearchPicker.tsx` (250ms debounced async combobox with `aria-controls` / `useId()`) inside the Donation modal, eliminating the 100-donor dropdown limit.
+  - Enabled 60s ISR (`revalidate = 60`) on `/`, `/events`, and `/events/[slug]` using cookie-free `lib/supabase/public.ts` and `lib/cache/revalidate-public.ts` wired into all public-affecting mutation routes.
+  - Added `supabase/migrations/0017_performance_indexes_and_rpc.sql` (GIN indexes on `photo_urls`, composite `idx_donations_status_date`, and `SECURITY INVOKER` `public.get_donation_summary()` restricted to `authenticated`).
+- **Database & Verification**:
+  - User applied migrations `0014`, `0015`, `0016`, and `0017` in Supabase SQL Editor. Verified live: `anon` blocked from `get_donation_summary()` (`42501`), authenticated staff returns exact summary (`verified_count: 23`, `verified_total: 152770`).
+  - `typecheck`: 0 errors | `lint`: 0 errors, 0 warnings | `vitest`: 9/9 files (37/37 tests) passed | `next build`: succeeded (`/` and `/events` prerendered with `Revalidate: 1m`, `Expire: 1y`) | `regression-suite.mjs` (production build): **100/100 passed, 0 failed**.
+
 ## Session 11 — 2026-12-13 (QA Defect Remediation: Validation, Workflows, Responsive UI & Accessibility)
 
 ### Completed Work

@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -109,7 +110,10 @@ export function AdminAnalyticsSection() {
           ) : (
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.monthlyTrend}>
+                <BarChart
+                  data={analytics.monthlyTrend}
+                  margin={{ top: 22, right: 8, left: 0, bottom: 4 }}
+                >
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -127,7 +131,18 @@ export function AdminAnalyticsSection() {
                     fill="#EA580C"
                     maxBarSize={40}
                     radius={[6, 6, 0, 0]}
-                  />
+                  >
+                    <LabelList
+                      dataKey="verifiedDollars"
+                      position="top"
+                      style={{ fontSize: 10, fontWeight: 700, fill: "#292524" }}
+                      formatter={(val: unknown) =>
+                        `$${Number(val ?? 0).toLocaleString("en-CA", {
+                          maximumFractionDigits: 2,
+                        })}`
+                      }
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -145,7 +160,10 @@ export function AdminAnalyticsSection() {
           ) : (
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.paymentMethodBreakdown}>
+                <BarChart
+                  data={analytics.paymentMethodBreakdown}
+                  margin={{ top: 22, right: 8, left: 0, bottom: 4 }}
+                >
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -163,7 +181,18 @@ export function AdminAnalyticsSection() {
                     fill="#8B0000"
                     maxBarSize={40}
                     radius={[6, 6, 0, 0]}
-                  />
+                  >
+                    <LabelList
+                      dataKey="verifiedDollars"
+                      position="top"
+                      style={{ fontSize: 10, fontWeight: 700, fill: "#292524" }}
+                      formatter={(val: unknown) =>
+                        `$${Number(val ?? 0).toLocaleString("en-CA", {
+                          maximumFractionDigits: 2,
+                        })}`
+                      }
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicEvents } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import {
   trashDriveFile,
@@ -115,6 +116,7 @@ export async function PATCH(
     if (updErr) {
       return NextResponse.json({ error: updErr.message }, { status: 400 });
     }
+    revalidatePublicEvents(updated.slug);
     return NextResponse.json({ event: updated });
   }
 
@@ -184,5 +186,6 @@ export async function PATCH(
     reason: input.deletion_reason ?? null,
   });
 
-  return NextResponse.json({ event: updated });
+  revalidatePublicEvents(updated.slug);
+    return NextResponse.json({ event: updated });
 }

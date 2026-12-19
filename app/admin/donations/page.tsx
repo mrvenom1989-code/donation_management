@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import { DonorSearchPicker } from "@/components/admin/DonorSearchPicker";
 import { formatDateTimeMountain } from "@/lib/utilities/datetime";
 import {
   formatCadFromCents,
@@ -10,7 +11,6 @@ import {
 import type {
   AppRole,
   Campaign,
-  Donor,
   PaymentMethod,
   PaymentStatus,
 } from "@/types/domain";
@@ -86,8 +86,9 @@ export default function AdminDonationsAndReceiptsPage() {
   const [cancelRequests, setCancelRequests] = useState<
     CancellationRequestRow[]
   >([]);
-  const [donors, setDonors] = useState<Donor[]>([]);
+  const [selectedDonorLabel, setSelectedDonorLabel] = useState("");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const loadedRef = useRef(false);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,6 +102,7 @@ export default function AdminDonationsAndReceiptsPage() {
   const [campaignFilter, setCampaignFilter] = useState("");
   const [startDateFilter, setStartDateFilter] = useState("");
   const [endDateFilter, setEndDateFilter] = useState("");
+  const [showReversed, setShowReversed] = useState(false);
 
   // Create / View / Edit Donation Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -138,10 +140,15 @@ export default function AdminDonationsAndReceiptsPage() {
 
   // Inline New Donor state inside modal
   const [creatingNewDonor, setCreatingNewDonor] = useState(false);
-  const [newDonorName, setNewDonorName] = useState("");
+  const [newDonorFirstName, setNewDonorFirstName] = useState("");
+  const [newDonorLastName, setNewDonorLastName] = useState("");
   const [newDonorMobile, setNewDonorMobile] = useState("");
   const [newDonorEmail, setNewDonorEmail] = useState("");
-  const [newDonorAddress, setNewDonorAddress] = useState("");
+  const [newDonorLine1, setNewDonorLine1] = useState("");
+  const [newDonorLine2, setNewDonorLine2] = useState("");
+  const [newDonorCity, setNewDonorCity] = useState("");
+  const [newDonorProvince, setNewDonorProvince] = useState("Alberta");
+  const [newDonorPostalCode, setNewDonorPostalCode] = useState("");
 
   // Supporting attachments state (inside View / Edit modal)
   const [attachments, setAttachments] = useState<
@@ -170,32 +177,6 @@ export default function AdminDonationsAndReceiptsPage() {
   const [tresFile, setTresFile] = useState<File | null>(null);
   const [savingSig, setSavingSig] = useState(false);
 
-  const loadReferenceData = useCallback(async () => {
-    const [donorRes, campRes, sigRes] = await Promise.all([
-      fetch("/api/admin/donors"),
-      fetch("/api/admin/campaigns"),
-      fetch("/api/admin/receipt-settings"),
-    ]);
-    const donorJson = await donorRes.json().catch(() => ({}));
-    const campJson = await campRes.json().catch(() => ({}));
-    const sigJson = await sigRes.json().catch(() => ({}));
-    setDonors(donorJson.donors ?? []);
-    setCampaigns(campJson.campaigns ?? []);
-    if (sigRes.ok && sigJson.settings) {
-      setSecName(sigJson.settings.secretary_name ?? "");
-      setSecTitle(
-        sigJson.settings.secretary_title &&
-          sigJson.settings.secretary_title !== "Secretary"
-          ? sigJson.settings.secretary_title
-          : "President"
-      );
-      setSecPath(sigJson.settings.secretary_signature_path ?? null);
-      setTresName(sigJson.settings.treasurer_name ?? "");
-      setTresTitle(sigJson.settings.treasurer_title || "Treasurer");
-      setTresPath(sigJson.settings.treasurer_signature_path ?? null);
-    }
-  }, []);
-
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -205,6 +186,7 @@ export default function AdminDonationsAndReceiptsPage() {
     if (campaignFilter) params.set("campaignId", campaignFilter);
     if (startDateFilter) params.set("startDate", startDateFilter);
     if (endDateFilter) params.set("endDate", endDateFilter);
+    if (!loadedRef.current) params.set("includeRef", "true");
 
     const donRes = await fetch(`/api/admin/donations?${params.toString()}`);
     const donJson = await donRes.json().catch(() => ({}));
@@ -219,6 +201,23 @@ export default function AdminDonationsAndReceiptsPage() {
     setCancelRequests(donJson.cancellationRequests ?? []);
     setSummary(donJson.summary ?? null);
     setRole(donJson.role ?? null);
+    if (Array.isArray(donJson.campaigns)) {
+      setCampaigns(donJson.campaigns);
+      loadedRef.current = true;
+    }
+    if (donJson.receiptSettings) {
+      const s = donJson.receiptSettings;
+      setSecName(s.secretary_name ?? "");
+      setSecTitle(
+        s.secretary_title && s.secretary_title !== "Secretary"
+          ? s.secretary_title
+          : "President"
+      );
+      setSecPath(s.secretary_signature_path ?? null);
+      setTresName(s.treasurer_name ?? "");
+      setTresTitle(s.treasurer_title || "Treasurer");
+      setTresPath(s.treasurer_signature_path ?? null);
+    }
     setLoading(false);
   }, [
     statusFilter,
@@ -229,12 +228,20 @@ export default function AdminDonationsAndReceiptsPage() {
   ]);
 
   useEffect(() => {
-    void loadReferenceData();
-  }, [loadReferenceData]);
-
-  useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!modalOpen && !cancelTarget) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setModalOpen(false);
+        setCancelTarget(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen, cancelTarget]);
 
   function openCreateModal(prefill?: DonationRequestRow) {
     setModalMode("create");
@@ -242,11 +249,21 @@ export default function AdminDonationsAndReceiptsPage() {
     setEditingDonation(null);
     setDonationAuditLogs([]);
     setCreatingNewDonor(false);
-    setNewDonorName("");
+    setNewDonorFirstName("");
+    setNewDonorLastName("");
     setNewDonorMobile("");
     setNewDonorEmail("");
-    setNewDonorAddress("");
+    setNewDonorLine1("");
+    setNewDonorLine2("");
+    setNewDonorCity("");
+    setNewDonorProvince("Alberta");
+    setNewDonorPostalCode("");
     setDonorId(prefill?.donor_id ?? "");
+    setSelectedDonorLabel(
+      prefill?.donors
+        ? `${prefill.donors.donor_code} — ${prefill.donors.full_name}`
+        : ""
+    );
     setCampaignId(prefill ? prefill.campaign_id ?? "general" : "");
     setRequestId(prefill?.id ?? "");
     setAmount(prefill ? String(prefill.requested_amount) : "");
@@ -265,6 +282,9 @@ export default function AdminDonationsAndReceiptsPage() {
     setEditingDonation(dn);
     setCreatingNewDonor(false);
     setDonorId(dn.donor_id);
+    setSelectedDonorLabel(
+      dn.donors ? `${dn.donors.donor_code} — ${dn.donors.full_name}` : ""
+    );
     setCampaignId(dn.campaign_id ?? "general");
     setRequestId("");
     setAmount(String(dn.amount));
@@ -283,7 +303,12 @@ export default function AdminDonationsAndReceiptsPage() {
     setModalError(null);
     populateFromDonation(dn);
     setModalOpen(true);
-    if (role === "super_admin" || role === "administrator" || role === "auditor") {
+    if (
+      role === "super_admin" ||
+      role === "administrator" ||
+      role === "auditor" ||
+      role === "campaign_manager"
+    ) {
       setLoadingAudit(true);
       fetch(`/api/admin/donations/${dn.id}/audit`)
         .then((r) => r.json())
@@ -303,7 +328,12 @@ export default function AdminDonationsAndReceiptsPage() {
     setModalError(null);
     populateFromDonation(dn);
     setModalOpen(true);
-    if (role === "super_admin" || role === "administrator" || role === "auditor") {
+    if (
+      role === "super_admin" ||
+      role === "administrator" ||
+      role === "auditor" ||
+      role === "campaign_manager"
+    ) {
       setLoadingAudit(true);
       fetch(`/api/admin/donations/${dn.id}/audit`)
         .then((r) => r.json())
@@ -364,10 +394,15 @@ export default function AdminDonationsAndReceiptsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          full_name: newDonorName,
+          first_name: newDonorFirstName,
+          last_name: newDonorLastName,
           mobile_number: newDonorMobile,
           email: newDonorEmail,
-          postal_address: newDonorAddress,
+          address_line1: newDonorLine1,
+          address_line2: newDonorLine2 || null,
+          city: newDonorCity,
+          province: newDonorProvince,
+          postal_code: newDonorPostalCode,
           confirm_duplicate: false,
         }),
       });
@@ -376,13 +411,12 @@ export default function AdminDonationsAndReceiptsPage() {
         setSubmitting(false);
         setModalError(
           donorJson.duplicateWarning
-            ? "A donor with this email or mobile already exists. Switch off '+ New Donor' and select them from the list."
+            ? "A donor with a matching First Name, Last Name, Email, or Mobile already exists. Switch off '+ New Donor' and select them from the list."
             : donorJson.error || "Failed to create donor."
         );
         return;
       }
       targetDonorId = donorJson.donor.id;
-      void loadReferenceData();
     }
 
     const res = await fetch("/api/admin/donations", {
@@ -743,8 +777,12 @@ export default function AdminDonationsAndReceiptsPage() {
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase().replace(/^#/, "");
+  const visibilityFiltered =
+    showReversed || statusFilter === "reversed"
+      ? donations
+      : donations.filter((dn) => dn.payment_status !== "reversed");
   const filteredDonations = normalizedQuery
-    ? donations.filter((dn) => {
+    ? visibilityFiltered.filter((dn) => {
         const nameMatch = dn.donors?.full_name
           ?.toLowerCase()
           .includes(normalizedQuery);
@@ -756,7 +794,7 @@ export default function AdminDonationsAndReceiptsPage() {
         );
         return Boolean(nameMatch || codeMatch || receiptMatch);
       })
-    : donations;
+    : visibilityFiltered;
 
   return (
     <div className="min-h-screen bg-white">
@@ -843,17 +881,25 @@ export default function AdminDonationsAndReceiptsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                     Signature Image (PNG / JPEG)
                   </label>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    onChange={(e) => setSecFile(e.target.files?.[0] ?? null)}
-                    className="block w-full text-xs text-stone-600 pt-1"
-                  />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                      <span>{secFile ? "Change Image" : "Upload Signature Image"}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        onChange={(e) => setSecFile(e.target.files?.[0] ?? null)}
+                        className="sr-only"
+                      />
+                    </label>
+                    <span className="text-xs text-stone-600 truncate max-w-[200px]">
+                      {secFile ? secFile.name : "No new file selected"}
+                    </span>
+                  </div>
                   {secPath && (
-                    <p className="mt-1 text-[11px] text-emerald-700">
+                    <p className="mt-1.5 text-[11px] text-emerald-700">
                       Current President signature uploaded.
                     </p>
                   )}
@@ -887,17 +933,25 @@ export default function AdminDonationsAndReceiptsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                     Signature Image (PNG / JPEG)
                   </label>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    onChange={(e) => setTresFile(e.target.files?.[0] ?? null)}
-                    className="block w-full text-xs text-stone-600 pt-1"
-                  />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                      <span>{tresFile ? "Change Image" : "Upload Signature Image"}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        onChange={(e) => setTresFile(e.target.files?.[0] ?? null)}
+                        className="sr-only"
+                      />
+                    </label>
+                    <span className="text-xs text-stone-600 truncate max-w-[200px]">
+                      {tresFile ? tresFile.name : "No new file selected"}
+                    </span>
+                  </div>
                   {tresPath && (
-                    <p className="mt-1 text-[11px] text-emerald-700">
+                    <p className="mt-1.5 text-[11px] text-emerald-700">
                       Current Treasurer signature uploaded.
                     </p>
                   )}
@@ -946,14 +1000,32 @@ export default function AdminDonationsAndReceiptsPage() {
                 {summary.failedCount}
               </p>
             </div>
-            <div className="rounded-xl border border-red-200 bg-white p-4">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("reversed");
+                setShowReversed(true);
+                document
+                  .getElementById("donation-records-section")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              title="Click to filter Donation Records & Receipts to Reversed donations"
+              className={`text-left rounded-xl border bg-white p-4 transition-all hover:border-red-400 hover:bg-red-50/40 cursor-pointer ${
+                statusFilter === "reversed"
+                  ? "border-red-400 ring-2 ring-red-200"
+                  : "border-red-200"
+              }`}
+            >
               <p className="text-xs font-semibold uppercase text-red-700">
                 Reversed
               </p>
               <p className="mt-1 text-2xl font-bold text-stone-900">
                 {summary.reversedCount}
               </p>
-            </div>
+              <p className="text-[11px] text-red-600/80 mt-0.5">
+                Click to view &rarr;
+              </p>
+            </button>
           </div>
         )}
 
@@ -1047,25 +1119,45 @@ export default function AdminDonationsAndReceiptsPage() {
         )}
 
         {/* Unified Donations & Receipts Ledger + Filters */}
-        <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <section
+          id="donation-records-section"
+          className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4 scroll-mt-20"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-stone-900">
               Donation Records &amp; Receipts
             </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("");
-                setMethodFilter("");
-                setSearchQuery("");
-                setCampaignFilter("");
-                setStartDateFilter("");
-                setEndDateFilter("");
-              }}
-              className="text-xs font-medium text-[#8B0000] hover:underline"
-            >
-              Reset Filters
-            </button>
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-stone-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showReversed || statusFilter === "reversed"}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setShowReversed(checked);
+                    if (!checked && statusFilter === "reversed") {
+                      setStatusFilter("");
+                    }
+                  }}
+                />
+                Show Reversed
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("");
+                  setMethodFilter("");
+                  setSearchQuery("");
+                  setCampaignFilter("");
+                  setStartDateFilter("");
+                  setEndDateFilter("");
+                  setShowReversed(false);
+                }}
+                className="text-xs font-medium text-[#8B0000] hover:underline"
+              >
+                Reset Filters
+              </button>
+            </div>
           </div>
 
           {/* Filter Bar */}
@@ -1088,6 +1180,7 @@ export default function AdminDonationsAndReceiptsPage() {
               {campaigns.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                  {c.is_deleted ? " (Archived)" : ""}
                 </option>
               ))}
             </select>
@@ -1137,18 +1230,15 @@ export default function AdminDonationsAndReceiptsPage() {
           ) : filteredDonations.length === 0 ? (
             <p className="text-sm text-stone-500">No donations found.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-stone-200 text-sm">
+            <div className="overflow-x-auto min-w-0">
+              <table className="w-full divide-y divide-stone-200 text-sm">
                 <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase text-stone-600">
                   <tr>
-                    <th className="pl-4 pr-3 py-2.5 whitespace-nowrap">Receipt #</th>
-                    <th className="px-3 py-2.5">Gift Date</th>
-                    <th className="px-3 py-2.5">Donor</th>
-                    <th className="px-3 py-2.5">Campaign</th>
-                    <th className="px-3 py-2.5 text-right">Amount</th>
-                    <th className="px-3 py-2.5">Payment</th>
-                    <th className="px-3 py-2.5">Created / Updated (MT)</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    <th className="pl-3 pr-2 py-2.5">Receipt # / Date</th>
+                    <th className="px-2 py-2.5">Donor / Campaign</th>
+                    <th className="px-2 py-2.5 text-right">Amount / Status</th>
+                    <th className="px-2 py-2.5 hidden xl:table-cell">Created / Updated (MT)</th>
+                    <th className="pl-2 pr-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
@@ -1159,160 +1249,193 @@ export default function AdminDonationsAndReceiptsPage() {
                     const cancelledRec = dn.receipts?.find(
                       (r) => r.status === "cancelled"
                     );
+                    const isReceiptAmountEligible = (() => {
+                      try {
+                        return parseAmountToCents(String(dn.amount)) >= 5100;
+                      } catch {
+                        return false;
+                      }
+                    })();
                     return (
-                      <tr key={dn.id}>
-                        <td className="pl-4 pr-3 py-2.5 whitespace-nowrap text-xs">
+                      <tr key={dn.id} className="align-top hover:bg-amber-50/20">
+                        <td className="pl-3 pr-2 py-2.5 text-xs whitespace-nowrap">
                           {issuedRec ? (
-                            <span className="font-mono font-bold text-[#8B0000]">
+                            <div className="font-mono font-bold text-[#8B0000]">
                               {issuedRec.receipt_number}
-                            </span>
+                            </div>
                           ) : cancelledRec ? (
-                            <span className="text-red-700 font-medium">
-                              {cancelledRec.receipt_number} (Cancelled)
-                            </span>
+                            <div className="text-red-700 font-medium">
+                              {cancelledRec.receipt_number}{" "}
+                              <span className="text-[10px]">(Cancelled)</span>
+                            </div>
                           ) : (
-                            <span className="text-stone-400">&mdash;</span>
+                            <div className="text-stone-400">&mdash;</div>
                           )}
+                          <div className="text-[11px] text-stone-500 mt-0.5">
+                            {dn.donation_date}
+                          </div>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-xs text-stone-600">
-                          {dn.donation_date}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-medium text-stone-900">
+                        <td className="px-2 py-2.5 min-w-0 max-w-[220px]">
+                          <div className="font-medium text-stone-900 truncate">
                             {dn.donors?.full_name ?? dn.donor_id}
-                          </span>
-                          {dn.is_anonymous && (
-                            <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-600">
-                              Anon
+                            {dn.is_anonymous && (
+                              <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-normal text-stone-600">
+                                Anon
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-stone-500 truncate mt-0.5">
+                            {dn.campaigns?.name ?? "General"}
+                          </div>
+                          <div className="xl:hidden text-[10px] text-stone-400 mt-0.5">
+                            U: {formatDateTimeMountain(dn.updated_at)}
+                          </div>
+                        </td>
+                        <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                          <div className="font-semibold text-stone-900">
+                            ${dn.amount}
+                          </div>
+                          <div className="mt-1 flex flex-wrap justify-end gap-1">
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                                dn.payment_status === "verified"
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : dn.payment_status === "pending"
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-red-50 text-red-800"
+                              }`}
+                            >
+                              {dn.payment_status}
                             </span>
+                            <span className="inline-block rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium capitalize text-stone-600">
+                              {dn.payment_method.replace("_", " ")}
+                            </span>
+                          </div>
+                          {dn.payment_status === "reversed" && issuedRec && (
+                            <div className="mt-1 text-[10px] font-semibold text-red-700">
+                              Receipt active &mdash; cancel required
+                            </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-stone-600">
-                          {dn.campaigns?.name ?? "General"}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
-                          ${dn.amount}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
-                              dn.payment_status === "verified"
-                                ? "bg-emerald-50 text-emerald-800"
-                                : dn.payment_status === "pending"
-                                ? "bg-amber-50 text-amber-800"
-                                : "bg-red-50 text-red-800"
-                            }`}
-                          >
-                            {dn.payment_status}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-[11px] text-stone-500">
+                        <td className="px-2 py-2.5 hidden xl:table-cell whitespace-nowrap text-[11px] text-stone-500">
                           <div>C: {formatDateTimeMountain(dn.created_at)}</div>
                           <div>U: {formatDateTimeMountain(dn.updated_at)}</div>
                         </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openViewModal(dn)}
-                            className="rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                          >
-                            View
-                          </button>
-                          {canOperate && (
+                        <td className="pl-2 pr-3 py-2.5">
+                          <div className="flex flex-wrap justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => openEditModal(dn)}
-                              className="rounded border border-amber-300 px-2 py-1 text-xs font-medium text-[#8B0000] hover:bg-amber-50"
+                              onClick={() => openViewModal(dn)}
+                              className="rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
                             >
-                              Edit
+                              View
                             </button>
-                          )}
-                          {issuedRec && (
-                            <>
-                              <a
-                                href={`/api/admin/receipts/${issuedRec.id}/pdf`}
-                                className="inline-block rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                              >
-                                PDF
-                              </a>
-                              {canOperate && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleSendReceiptEmail(
-                                        issuedRec.id,
-                                        issuedRec.receipt_number,
-                                        dn.payment_status,
-                                        dn.donors?.email
-                                      )
-                                    }
-                                    className="rounded bg-[#EA580C] px-2 py-1 text-xs font-semibold text-white hover:bg-[#C2410C]"
-                                  >
-                                    Email
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setCancelTarget(issuedRec);
-                                      setCancelReason("");
-                                      setReverseChoice("");
-                                      setReversalReason("");
-                                    }}
-                                    className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
-                                  >
-                                    Cancel
-                                  </button>
-                                </>
-                              )}
-                            </>
-                          )}
-                          {!issuedRec &&
-                            !cancelledRec &&
-                            canOperate &&
-                            dn.payment_status !== "reversed" &&
-                            dn.payment_status !== "failed" && (
+                            {canOperate && (
                               <button
                                 type="button"
-                                onClick={() => void handleIssueReceipt(dn.id)}
-                                className="rounded bg-[#8B0000] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#6B0000]"
+                                onClick={() => openEditModal(dn)}
+                                className="rounded border border-amber-300 px-2 py-1 text-xs font-medium text-[#8B0000] hover:bg-amber-50"
                               >
-                                Issue Receipt
+                                Edit
                               </button>
                             )}
-                          {canOperate && dn.payment_status === "pending" && (
-                            <>
+                            {issuedRec && (
+                              <>
+                                <a
+                                  href={`/api/admin/receipts/${issuedRec.id}/pdf`}
+                                  className="inline-block rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                                >
+                                  PDF
+                                </a>
+                                {canOperate && (
+                                  <>
+                                    {dn.payment_status !== "reversed" && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void handleSendReceiptEmail(
+                                            issuedRec.id,
+                                            issuedRec.receipt_number,
+                                            dn.payment_status,
+                                            dn.donors?.email
+                                          )
+                                        }
+                                        className="rounded bg-[#EA580C] px-2 py-1 text-xs font-semibold text-white hover:bg-[#C2410C]"
+                                      >
+                                        Email
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCancelTarget(issuedRec);
+                                        setCancelReason("");
+                                        setReverseChoice("");
+                                        setReversalReason("");
+                                      }}
+                                      className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                            {!issuedRec &&
+                              !cancelledRec &&
+                              canOperate &&
+                              dn.payment_status !== "reversed" &&
+                              dn.payment_status !== "failed" &&
+                              (isReceiptAmountEligible ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleIssueReceipt(dn.id)}
+                                  className="rounded bg-[#8B0000] px-2 py-1 text-xs font-semibold text-white hover:bg-[#6B0000]"
+                                >
+                                  Issue Receipt
+                                </button>
+                              ) : (
+                                <span
+                                  title="Official receipts require a donation of $51.00 or more (greater than $50.00)."
+                                  className="inline-flex items-center rounded border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-medium text-stone-400"
+                                >
+                                  Min $51
+                                </span>
+                              ))}
+                            {canOperate && dn.payment_status === "pending" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleStatusTransition(dn.id, "verified")
+                                  }
+                                  className="rounded bg-emerald-700 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-800"
+                                >
+                                  Verify
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleStatusTransition(dn.id, "failed")
+                                  }
+                                  className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-50"
+                                >
+                                  Fail
+                                </button>
+                              </>
+                            )}
+                            {isAdmin && dn.payment_status === "verified" && (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  void handleStatusTransition(dn.id, "verified")
+                                  void handleStatusTransition(dn.id, "reversed")
                                 }
-                                className="rounded bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-800"
+                                className="rounded border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
                               >
-                                Verify
+                                Reverse
                               </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleStatusTransition(dn.id, "failed")
-                                }
-                                className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:bg-stone-50"
-                              >
-                                Fail
-                              </button>
-                            </>
-                          )}
-                          {canOperate && dn.payment_status === "verified" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleStatusTransition(dn.id, "reversed")
-                              }
-                              className="rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
-                            >
-                              Reverse
-                            </button>
-                          )}
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1409,16 +1532,28 @@ export default function AdminDonationsAndReceiptsPage() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 grid gap-3 sm:grid-cols-2 min-w-0">
                     <input
                       required
-                      maxLength={120}
-                      value={newDonorName}
-                      onChange={(e) => setNewDonorName(e.target.value)}
-                      placeholder="Full Name *"
+                      minLength={1}
+                      maxLength={80}
+                      value={newDonorFirstName}
+                      onChange={(e) => setNewDonorFirstName(e.target.value)}
+                      placeholder="First Name *"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                    />
+                    <input
+                      required
+                      minLength={1}
+                      maxLength={80}
+                      value={newDonorLastName}
+                      onChange={(e) => setNewDonorLastName(e.target.value)}
+                      placeholder="Last Name *"
                       className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
                     />
                     <input
                       required
                       type="tel"
-                      maxLength={20}
+                      minLength={7}
+                      maxLength={30}
+                      pattern="^[+]?[0-9\s\-\(\).]{7,30}$"
                       value={newDonorMobile}
                       onChange={(e) => setNewDonorMobile(e.target.value)}
                       placeholder="Mobile Number *"
@@ -1427,7 +1562,7 @@ export default function AdminDonationsAndReceiptsPage() {
                     <input
                       required
                       type="email"
-                      maxLength={254}
+                      maxLength={200}
                       value={newDonorEmail}
                       onChange={(e) => setNewDonorEmail(e.target.value)}
                       placeholder="Email Address *"
@@ -1435,31 +1570,65 @@ export default function AdminDonationsAndReceiptsPage() {
                     />
                     <input
                       required
-                      maxLength={300}
-                      value={newDonorAddress}
-                      onChange={(e) => setNewDonorAddress(e.target.value)}
-                      placeholder="Postal Address (for CRA receipt) *"
+                      minLength={2}
+                      maxLength={200}
+                      value={newDonorLine1}
+                      onChange={(e) => setNewDonorLine1(e.target.value)}
+                      placeholder="Address Line 1 *"
                       className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
                     />
+                    <input
+                      maxLength={200}
+                      value={newDonorLine2}
+                      onChange={(e) => setNewDonorLine2(e.target.value)}
+                      placeholder="Address Line 2 (Optional)"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                    />
+                    <div className="sm:col-span-2 grid gap-3 sm:grid-cols-3 min-w-0">
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        value={newDonorCity}
+                        onChange={(e) => setNewDonorCity(e.target.value)}
+                        placeholder="City *"
+                        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        value={newDonorProvince}
+                        onChange={(e) => setNewDonorProvince(e.target.value)}
+                        placeholder="Province *"
+                        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        required
+                        minLength={3}
+                        maxLength={20}
+                        value={newDonorPostalCode}
+                        onChange={(e) => setNewDonorPostalCode(e.target.value)}
+                        placeholder="Postal Code *"
+                        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm uppercase"
+                      />
+                    </div>
                   </div>
                 ) : (
-                  <select
-                    required
+                  <DonorSearchPicker
+                    value={donorId}
+                    selectedLabel={selectedDonorLabel}
                     disabled={
                       modalMode === "view" ||
                       (isEditingProtected && !overrideConfirmed)
                     }
-                    value={donorId}
-                    onChange={(e) => setDonorId(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-600 disabled:cursor-not-allowed"
-                  >
-                    <option value="">Select donor...</option>
-                    {donors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.donor_code} — {d.full_name}
-                      </option>
-                    ))}
-                  </select>
+                    onSelect={(d) => {
+                      setDonorId(d?.id ?? "");
+                      setSelectedDonorLabel(
+                        d ? `${d.donor_code} — ${d.full_name}` : ""
+                      );
+                    }}
+                  />
                 )}
               </div>
 
@@ -1490,12 +1659,13 @@ export default function AdminDonationsAndReceiptsPage() {
                   {campaigns
                     .filter(
                       (c) =>
-                        c.status !== "draft" ||
+                        (!c.is_deleted && c.status !== "draft") ||
                         c.id === editingDonation?.campaign_id
                     )
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
+                        {c.is_deleted ? " (Archived)" : ""}
                       </option>
                     ))}
                 </select>
@@ -1595,7 +1765,9 @@ export default function AdminDonationsAndReceiptsPage() {
                   <option value="verified">Verified / Completed</option>
                   <option value="pending">Pending / In Progress</option>
                   <option value="failed">Failed</option>
-                  <option value="reversed">Reversed</option>
+                  {(isAdmin || modalPaymentStatus === "reversed") && (
+                    <option value="reversed">Reversed</option>
+                  )}
                 </select>
               </div>
               <div className="sm:col-span-2">
@@ -1751,12 +1923,18 @@ export default function AdminDonationsAndReceiptsPage() {
                 )}
                 {canOperate && (
                   <div className="pt-1 flex flex-wrap items-center gap-2">
-                    <input
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={(e) => setAttachFile(e.target.files?.[0] ?? null)}
-                      className="flex-1 min-w-[200px] text-xs text-stone-600"
-                    />
+                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                      <span>{attachFile ? "Change File" : "Choose Proof File"}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={(e) => setAttachFile(e.target.files?.[0] ?? null)}
+                        className="sr-only"
+                      />
+                    </label>
+                    <span className="flex-1 min-w-[140px] truncate text-xs text-stone-600">
+                      {attachFile ? attachFile.name : "No file selected"}
+                    </span>
                     <button
                       type="button"
                       disabled={!attachFile || uploadingAtt}
@@ -1773,7 +1951,8 @@ export default function AdminDonationsAndReceiptsPage() {
             {editingDonation &&
               (role === "super_admin" ||
                 role === "administrator" ||
-                role === "auditor") && (
+                role === "auditor" ||
+                role === "campaign_manager") && (
               <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
                   Audit Trail

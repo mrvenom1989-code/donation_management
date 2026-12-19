@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import type { AppRole } from "@/types/domain";
 
 interface AdminEvent {
   id: string;
@@ -29,6 +30,8 @@ function toSlug(value: string): string {
 
 export default function AdminEventsPage() {
   const [events, setEvents] = useState<AdminEvent[]>([]);
+  const [role, setRole] = useState<AppRole | null>(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -65,12 +68,25 @@ export default function AdminEventsPage() {
       return;
     }
     setEvents(json.events ?? []);
+    setRole(json.role ?? null);
     setLoading(false);
   }, []);
 
   useEffect(() => {
     void loadEvents();
   }, [loadEvents]);
+
+  useEffect(() => {
+    if (!createModalOpen && !editing) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setCreateModalOpen(false);
+        setEditing(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createModalOpen, editing]);
 
   function openEditModal(ev: AdminEvent) {
     setEditing(ev);
@@ -123,6 +139,7 @@ export default function AdminEventsPage() {
     setSummary("");
     setDescription("");
     setFiles(null);
+    setCreateModalOpen(false);
     await loadEvents();
   }
 
@@ -215,26 +232,46 @@ export default function AdminEventsPage() {
     await loadEvents();
   }
 
+  const canManageEvents =
+    role === "super_admin" ||
+    role === "administrator" ||
+    role === "campaign_manager";
+
   return (
     <div className="min-h-screen bg-white">
       <AdminTopBar title="Past Community Events" />
-      <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">
+      <main className="mx-auto max-w-5xl p-4 sm:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-stone-900">
               Past Community Events
             </h1>
             <p className="text-sm text-stone-600">
-              Upload photos (stored in Google Drive), edit details, organize
-              albums, or remove events/photos.
+              {canManageEvents
+                ? "Upload photos (stored in Google Drive), edit details, organize albums, or remove events/photos."
+                : "Read-only view of past community events."}
             </p>
           </div>
-          <Link
-            href="/admin"
-            className="text-sm font-semibold text-[#8B0000] hover:underline"
-          >
-            &larr; Back to Management
-          </Link>
+          <div className="flex items-center gap-3">
+            {canManageEvents && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setCreateModalOpen(true);
+                }}
+                className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] shadow-sm"
+              >
+                + Publish Event
+              </button>
+            )}
+            <Link
+              href="/admin"
+              className="text-sm font-semibold text-[#8B0000] hover:underline"
+            >
+              &larr; Back to Management
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -248,13 +285,30 @@ export default function AdminEventsPage() {
           </div>
         )}
 
-        <form
-          onSubmit={handleCreate}
-          className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4"
-        >
-          <h2 className="text-lg font-bold text-stone-900">
-            Publish Community Event
-          </h2>
+        {createModalOpen && canManageEvents && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setCreateModalOpen(false)}
+          >
+            <form
+              onSubmit={handleCreate}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-stone-900">
+                  Publish Community Event
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+                >
+                  Close
+                </button>
+              </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
@@ -339,26 +393,49 @@ export default function AdminEventsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
               Event Photos (JPEG, PNG, WebP — stored on Google Drive)
             </label>
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setFiles(e.target.files)}
-              className="block w-full text-xs text-stone-600"
-            />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                <span>
+                  {files && files.length > 0 ? "Change Photos" : "Upload Photos"}
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setFiles(e.target.files)}
+                  className="sr-only"
+                />
+              </label>
+              <span className="text-xs text-stone-600">
+                {files && files.length > 0
+                  ? `${files.length} photo(s) selected`
+                  : "No photos selected"}
+              </span>
+            </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full sm:w-auto rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
-          >
-            {submitting ? "Uploading..." : "Publish Event"}
-          </button>
-        </form>
+          <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(false)}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+            >
+              {submitting ? "Uploading..." : "Publish Event"}
+            </button>
+          </div>
+            </form>
+          </div>
+        )}
 
         <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-bold text-stone-900">Published Events</h2>
@@ -380,41 +457,47 @@ export default function AdminEventsPage() {
                       &middot; {ev.is_published ? "Published" : "Hidden"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(ev)}
-                      className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-semibold text-[#8B0000] hover:bg-amber-50"
-                    >
-                      Edit
-                    </button>
-                    <Link
-                      href={`/admin/events/${ev.id}`}
-                      className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-[#8B0000] hover:bg-amber-100"
-                    >
-                      Albums &rarr;
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void handleTogglePublish(ev)}
-                      className="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                    >
-                      {ev.is_published ? "Unpublish" : "Publish"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteEvent(ev)}
-                      className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  {canManageEvents ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(ev)}
+                        className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-semibold text-[#8B0000] hover:bg-amber-50"
+                      >
+                        Edit
+                      </button>
+                      <Link
+                        href={`/admin/events/${ev.id}`}
+                        className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-[#8B0000] hover:bg-amber-100"
+                      >
+                        Albums &rarr;
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleTogglePublish(ev)}
+                        className="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        {ev.is_published ? "Unpublish" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteEvent(ev)}
+                        className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
+                      Read-only
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
-      </div>
+      </main>
 
       {/* Edit Event & Photos Modal */}
       {editing && (
@@ -530,16 +613,30 @@ export default function AdminEventsPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                 Add More Photos
               </label>
-              <input
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setEditMoreFiles(e.target.files)}
-                className="block w-full text-xs text-stone-600"
-              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                  <span>
+                    {editMoreFiles && editMoreFiles.length > 0
+                      ? "Change Photos"
+                      : "Upload More Photos"}
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => setEditMoreFiles(e.target.files)}
+                    className="sr-only"
+                  />
+                </label>
+                <span className="text-xs text-stone-600">
+                  {editMoreFiles && editMoreFiles.length > 0
+                    ? `${editMoreFiles.length} photo(s) selected`
+                    : "No new photos selected"}
+                </span>
+              </div>
             </div>
 
             <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">

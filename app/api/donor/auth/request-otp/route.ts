@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateNumericOtp, hashOtpCode } from "@/lib/auth/donor-session";
 import { sendDonorOtpEmailViaGmail } from "@/lib/integrations/gmail";
 import { getInstitutionDetails } from "@/lib/institution";
+import { splitFullNameFallback } from "@/lib/utilities/donor-fields";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const requestOtpSchema = z.object({
@@ -69,12 +70,16 @@ export async function POST(request: Request) {
     }
 
     targetName = parsed.data.full_name;
+    const { firstName, lastName } = splitFullNameFallback(parsed.data.full_name);
     const { error: insErr } = await admin.from("donors").insert({
       donor_code: "",
+      first_name: firstName,
+      last_name: lastName,
       full_name: parsed.data.full_name,
       mobile_number: parsed.data.mobile_number.replace(/\s+/g, ""),
       email: normalizedEmail,
-      postal_address: parsed.data.postal_address || null,
+      address_line1: parsed.data.postal_address.trim(),
+      postal_address: parsed.data.postal_address.trim(),
       is_email_verified: false,
       otp_code_hash: otpHash,
       otp_expires_at: expiresAt,

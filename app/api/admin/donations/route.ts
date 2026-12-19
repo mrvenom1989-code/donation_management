@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { assertPermission } from "@/lib/permissions/rbac";
+import { assertPermission, hasPermission } from "@/lib/permissions/rbac";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 import { parseAmountToCents } from "@/lib/utilities/money";
 import { summarizeDonations } from "@/modules/donations/rules";
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
   const campaignFilter = searchParams.get("campaignId");
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
+  const includeRef = searchParams.get("includeRef") === "true";
 
   let donationsQuery = auth.supabase
     .from("donations")
@@ -81,28 +83,46 @@ export async function GET(request: Request) {
     donationsQuery = donationsQuery.lte("donation_date", endDate);
   }
 
-  const [donationsRes, requestsRes, allForSummaryRes, cancelReqsRes] =
+  const includeDeletedCampaigns = hasPermission(auth.actor.role, "audit:read");
+  const campaignsQuery = includeRef
+    ? (() => {
+        let q = auth.supabase
+          .from("campaigns")
+          .select("id, name, slug, status, is_deleted")
+          .order("name", { ascending: true });
+        if (!includeDeletedCampaigns) q = q.eq("is_deleted", false);
+        return q;
+      })()
+    : null;
+  const sigQuery = includeRef
+    ? auth.supabase
+        .from("receipt_settings")
+        .select("*")
+        .eq("id", "default")
+        .maybeSingle()
+    : null;
+
+  const [donationsRes, requestsRes, allForSummaryRes, cancelReqsRes, campRes, sigRes] =
     await Promise.all([
       donationsQuery,
       auth.supabase
         .from("donation_requests")
         .select(
-          "*, donors(id, donor_code, full_name, email), campaigns(id, name)"
+          "id, donor_id, campaign_id, requested_amount, is_anonymous_requested, status, notes, created_at, donors(id, donor_code, full_name, email), campaigns(id, name)"
         )
         .eq("is_deleted", false)
         .in("status", ["pending", "contacted"])
         .order("created_at", { ascending: false })
         .limit(50),
-      auth.supabase
-        .from("donations")
-        .select("amount, payment_status, is_deleted")
-        .eq("is_deleted", false),
+      auth.supabase.rpc("get_donation_summary"),
       auth.supabase
         .from("receipt_cancellation_requests")
-        .select("*, receipts(receipt_number, status, donation_id)")
+        .select("id, receipt_id, requested_by, reason, request_donation_reversal, reversal_reason, status, created_at, receipts(receipt_number, status, donation_id)")
         .eq("status", "pending")
         .order("created_at", { ascending: false })
         .limit(50),
+      campaignsQuery ?? Promise.resolve({ data: null, error: null }),
+      sigQuery ?? Promise.resolve({ data: null, error: null }),
     ]);
 
   if (donationsRes.error) {
@@ -112,7 +132,30 @@ export async function GET(request: Request) {
     );
   }
 
-  const summary = summarizeDonations(allForSummaryRes.data ?? []);
+  let summary;
+  const rpcRow = Array.isArray(allForSummaryRes.data)
+    ? allForSummaryRes.data[0]
+    : allForSummaryRes.data;
+  if (!allForSummaryRes.error && rpcRow) {
+    const verifiedTotalPaise = parseAmountToCents(String(rpcRow.verified_total ?? "0.00"));
+    const pendingTotalPaise = parseAmountToCents(String(rpcRow.pending_total ?? "0.00"));
+    summary = {
+      verifiedTotalPaise,
+      verifiedTotalFormatted: `$${(verifiedTotalPaise / 100).toFixed(2)}`,
+      verifiedCount: Number(rpcRow.verified_count ?? 0),
+      pendingTotalPaise,
+      pendingCount: Number(rpcRow.pending_count ?? 0),
+      failedCount: Number(rpcRow.failed_count ?? 0),
+      reversedCount: Number(rpcRow.reversed_count ?? 0),
+    };
+  } else {
+    // Graceful fallback if migration 0017 has not yet been applied in Supabase
+    const { data: fallbackRows } = await auth.supabase
+      .from("donations")
+      .select("amount, payment_status, is_deleted")
+      .eq("is_deleted", false);
+    summary = summarizeDonations(fallbackRows ?? []);
+  }
 
   return NextResponse.json({
     donations: donationsRes.data ?? [],
@@ -120,6 +163,12 @@ export async function GET(request: Request) {
     cancellationRequests: cancelReqsRes.data ?? [],
     summary,
     role: auth.actor.role,
+    ...(includeRef
+      ? {
+          campaigns: campRes.error ? [] : campRes.data ?? [],
+          receiptSettings: sigRes.error ? null : sigRes.data ?? null,
+        }
+      : {}),
   });
 }
 
@@ -213,5 +262,6 @@ export async function POST(request: Request) {
     new_values: data,
   });
 
+  revalidatePublicSite();
   return NextResponse.json({ donation: data }, { status: 201 });
 }

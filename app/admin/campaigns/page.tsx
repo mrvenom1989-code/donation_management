@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
-import type { Campaign, CampaignStatus } from "@/types/domain";
+import type { AppRole, Campaign, CampaignStatus } from "@/types/domain";
 
 const STATUS_OPTIONS: CampaignStatus[] = [
   "draft",
@@ -21,12 +21,14 @@ function toSlug(value: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return ascii;
+  return ascii || (value.trim() ? `campaign-${Date.now().toString(36)}` : "");
 }
 
 export default function AdminCampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [role, setRole] = useState<AppRole | null>(null);
   const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -66,12 +68,25 @@ export default function AdminCampaignsPage() {
       return;
     }
     setCampaigns(json.campaigns ?? []);
+    setRole(json.role ?? null);
     setLoading(false);
   }, [includeDeleted]);
 
   useEffect(() => {
     void loadCampaigns();
   }, [loadCampaigns]);
+
+  useEffect(() => {
+    if (!createModalOpen && !editing) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setCreateModalOpen(false);
+        setEditing(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createModalOpen, editing]);
 
   function openEditModal(c: Campaign) {
     setEditing(c);
@@ -127,6 +142,7 @@ export default function AdminCampaignsPage() {
     setStartDate("");
     setEndDate("");
     setDescription("");
+    setCreateModalOpen(false);
     await loadCampaigns();
   }
 
@@ -218,26 +234,47 @@ export default function AdminCampaignsPage() {
     await loadCampaigns();
   }
 
+  const canManageCampaigns =
+    role === "super_admin" ||
+    role === "administrator" ||
+    role === "campaign_manager";
+
   return (
     <div className="min-h-screen bg-white">
       <AdminTopBar title="Campaign Management" />
 
-      <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">
+      <main className="mx-auto max-w-5xl p-4 sm:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-stone-900">
               Campaign Management
             </h1>
             <p className="text-sm text-stone-600">
-              Create, edit, and manage fundraising campaigns.
+              {canManageCampaigns
+                ? "Create, edit, and manage fundraising campaigns."
+                : "Read-only view of fundraising campaigns."}
             </p>
           </div>
-          <Link
-            href="/admin"
-            className="text-sm font-semibold text-[#8B0000] hover:underline"
-          >
-            &larr; Back to Management
-          </Link>
+          <div className="flex items-center gap-3">
+            {canManageCampaigns && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setCreateModalOpen(true);
+                }}
+                className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] shadow-sm"
+              >
+                + New Campaign
+              </button>
+            )}
+            <Link
+              href="/admin"
+              className="text-sm font-semibold text-[#8B0000] hover:underline"
+            >
+              &larr; Back to Management
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -251,13 +288,30 @@ export default function AdminCampaignsPage() {
           </div>
         )}
 
-        <form
-          onSubmit={handleCreate}
-          className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4"
-        >
-          <h2 className="text-lg font-bold text-stone-900">
-            Create New Campaign
-          </h2>
+        {createModalOpen && canManageCampaigns && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setCreateModalOpen(false)}
+          >
+            <form
+              onSubmit={handleCreate}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-stone-900">
+                  Create New Campaign
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+                >
+                  Close
+                </button>
+              </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
@@ -356,14 +410,25 @@ export default function AdminCampaignsPage() {
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full sm:w-auto rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
-          >
-            {submitting ? "Creating..." : "Create Campaign"}
-          </button>
-        </form>
+          <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(false)}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+            >
+              {submitting ? "Creating..." : "Create Campaign"}
+            </button>
+          </div>
+            </form>
+          </div>
+        )}
 
         <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -404,7 +469,11 @@ export default function AdminCampaignsPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    {!c.is_deleted ? (
+                    {!canManageCampaigns ? (
+                      <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium capitalize text-stone-600">
+                        {c.is_deleted ? "archived" : c.status}
+                      </span>
+                    ) : !c.is_deleted ? (
                       <>
                         <button
                           type="button"
@@ -453,7 +522,7 @@ export default function AdminCampaignsPage() {
             </div>
           )}
         </section>
-      </div>
+      </main>
 
       {/* Edit Campaign Modal */}
       {editing && (

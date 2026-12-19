@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicEvents } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { uploadEventPhotoToDrive } from "@/lib/integrations/google-drive";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
@@ -53,6 +54,7 @@ export async function GET(
   return NextResponse.json({
     event: eventRes.data,
     albums: albumsRes.data ?? [],
+    role: auth.actor.role,
   });
 }
 
@@ -181,5 +183,6 @@ export async function POST(
     new_values: data,
   });
 
+  revalidatePublicEvents(eventRow.slug);
   return NextResponse.json({ album: data }, { status: 201 });
 }

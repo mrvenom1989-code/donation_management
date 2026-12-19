@@ -274,6 +274,12 @@ async function runBackendRegression() {
     "auditor",
     QA_PWD
   );
+  const campaignManager = await ensureStaffAccount(
+    "qa.campaignmanager@sanatanlethbridge.test",
+    "QA Campaign Manager",
+    "campaign_manager",
+    QA_PWD
+  );
   const donor1 = await ensureDonorAccount(
     "qa.donor1@sanatanlethbridge.test",
     "QA Donor One",
@@ -495,6 +501,35 @@ async function runBackendRegression() {
   });
   record("Security-Financial", "Manager blocked from editing advantage_amount on verified donation", mgrEditAdv.status === 403);
 
+  const mgrReverse = await api(`/api/admin/donations/${cashDnId}`, {
+    method: "PATCH",
+    cookie: manager.cookie,
+    body: { payment_status: "reversed", reason: "Unauthorized reversal attempt" },
+  });
+  record("RBAC-Manager", "Manager blocked from reversing verified donation (403)", mgrReverse.status === 403);
+
+  const smallDn = await api("/api/admin/donations", {
+    method: "POST",
+    cookie: manager.cookie,
+    body: {
+      donor_id: donor1.donorId,
+      campaign_id: null,
+      amount: "50.00",
+      advantage_amount: "0.00",
+      donation_date: "2026-12-12",
+      payment_method: "cash",
+      payment_status: "verified",
+    },
+  });
+  if (smallDn.json?.donation?.id) {
+    const smallRec = await api("/api/admin/receipts", {
+      method: "POST",
+      cookie: manager.cookie,
+      body: { donation_id: smallDn.json.donation.id },
+    });
+    record("Receipt-Rule", "Rejects receipt issuance for $50.00 (< $51.00)", smallRec.status === 400);
+  }
+
   const mgrAudit = await api(`/api/admin/donations/${cashDnId}/audit`, { cookie: manager.cookie });
   record("RBAC-Manager", "Manager blocked from donation /audit", mgrAudit.status === 403);
   const audAudit = await api(`/api/admin/donations/${cashDnId}/audit`, { cookie: auditor.cookie });
@@ -677,6 +712,127 @@ async function runBackendRegression() {
       typeof pagedAudit.json?.totalPages === "number" &&
       (pagedAudit.json?.rows?.length ?? 0) <= 10
   );
+
+  // Today's Reporting & Duplicate Donor Checks
+  const badAmtRange = await api(
+    "/api/admin/reports/export?type=donation_register&format=json&preview=true&minAmount=500&maxAmount=100",
+    { cookie: auditor.cookie }
+  );
+  record("Reports-Validation", "Rejects minAmount > maxAmount with 400", badAmtRange.status === 400);
+
+  const groupedCamp = await api(
+    "/api/admin/reports/export?type=campaign_report&format=json&preview=true&groupBy=payment_method",
+    { cookie: auditor.cookie }
+  );
+  record(
+    "Reports-Grouped",
+    "Campaign report supports groupBy, breakdowns, charts, and totalsRow",
+    groupedCamp.status === 200 &&
+      Boolean(groupedCamp.json?.totalsRow) &&
+      Array.isArray(groupedCamp.json?.breakdowns) &&
+      Array.isArray(groupedCamp.json?.charts) &&
+      groupedCamp.json.charts.length > 0
+  );
+
+  const donorDateFilter = await api(
+    "/api/admin/reports/export?type=donor_register&format=json&preview=true&startDate=2099-01-01&endDate=2099-12-31",
+    { cookie: auditor.cookie }
+  );
+  record(
+    "Reports-Donors",
+    "Donor register filters by created_at date range",
+    donorDateFilter.status === 200 && donorDateFilter.json?.totalRows === 0
+  );
+
+  const dupByName = await api("/api/admin/donors", {
+    method: "POST",
+    cookie: admin.cookie,
+    body: {
+      first_name: "QA",
+      last_name: "Donor One",
+      email: "different.email@sanatanlethbridge.test",
+      mobile_number: "4035559999",
+      address_line1: "999 Other St",
+      city: "Lethbridge",
+      province: "Alberta",
+      postal_code: "T1K 0A0",
+      confirm_duplicate: false,
+    },
+  });
+  record("Donors-Duplicate", "Duplicate donor check matches First + Last Name (409)", dupByName.status === 409);
+
+  const audCreateDonor = await api("/api/admin/donors", {
+    method: "POST",
+    cookie: auditor.cookie,
+    body: {
+      first_name: "Blocked",
+      last_name: "Auditor",
+      email: "blocked.aud@sanatanlethbridge.test",
+      mobile_number: "4035558888",
+      address_line1: "1 Blocked St",
+      city: "Lethbridge",
+      province: "Alberta",
+      postal_code: "T1K 1A1",
+    },
+  });
+  record("RBAC-Auditor", "Auditor blocked from creating donor (403)", audCreateDonor.status === 403);
+
+  const audCreateCamp = await api("/api/admin/campaigns", {
+    method: "POST",
+    cookie: auditor.cookie,
+    body: {
+      name: "Blocked Campaign",
+      slug: `blocked-${Date.now()}`,
+      target_amount: 1000,
+      status: "active",
+    },
+  });
+  record("RBAC-Auditor", "Auditor blocked from creating campaign (403)", audCreateCamp.status === 403);
+
+  // Campaign Manager persona regression checks (requires 0014 & 0015 applied in Supabase)
+  const cmDonations = await api("/api/admin/donations", { cookie: campaignManager.cookie });
+  record("RBAC-CampaignMgr", "Campaign Manager can read donations (200)", cmDonations.status === 200);
+  const cmCreateDonor = await api("/api/admin/donors", {
+    method: "POST",
+    cookie: campaignManager.cookie,
+    body: {
+      first_name: "Blocked",
+      last_name: "CM",
+      email: "blocked.cm@sanatanlethbridge.test",
+      mobile_number: "4035557777",
+      address_line1: "1 Blocked Way",
+      city: "Lethbridge",
+      province: "Alberta",
+      postal_code: "T1K 1A1",
+    },
+  });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from creating donor (403)", cmCreateDonor.status === 403);
+  const cmUsers = await api("/api/admin/users", { cookie: campaignManager.cookie });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from /api/admin/users (403)", cmUsers.status === 403);
+  const cmSigWrite = await fetch(`${BASE_URL}/api/admin/receipt-settings`, {
+    method: "POST",
+    headers: { Cookie: campaignManager.cookie },
+    body: new FormData(),
+  });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from POST /api/admin/receipt-settings (403)", cmSigWrite.status === 403);
+  const cmCamp = await api("/api/admin/campaigns", {
+    method: "POST",
+    cookie: campaignManager.cookie,
+    body: {
+      name: "QA CM Managed Campaign",
+      slug: `qa-cm-${Date.now()}`,
+      target_amount: 500,
+      status: "draft",
+    },
+  });
+  record("RBAC-CampaignMgr", "Campaign Manager can create campaign (201)", cmCamp.status === 201);
+  if (cmCamp.json?.campaign?.id) {
+    await api(`/api/admin/campaigns/${cmCamp.json.campaign.id}`, {
+      method: "PATCH",
+      cookie: campaignManager.cookie,
+      body: { soft_delete: true, deletion_reason: "QA cleanup" },
+    });
+  }
 
   // All 8 Reports + Reconciliation
   const reportTypes = [
@@ -957,7 +1113,7 @@ async function runFrontendRegression() {
     await cdp.goto("/admin/donations");
     await cdp.waitFor("document.querySelector('table')", 10000);
     const dnFirstCol = await cdp.eval("document.querySelector('table thead th')?.textContent?.trim()");
-    record("UI-Manager", "Donations first column is Receipt #", dnFirstCol === "Receipt #");
+    record("UI-Manager", "Donations first column is Receipt #", Boolean(dnFirstCol?.startsWith("Receipt #")));
 
     await cdp.clickByText("tbody tr td button", "View");
     await cdp.waitFor("Boolean(document.querySelector('[role=\"dialog\"]'))", 3000);

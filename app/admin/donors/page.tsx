@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import { splitFullNameFallback } from "@/lib/utilities/donor-fields";
 import type { AppRole, Donor } from "@/types/domain";
 
 interface DuplicateMatch {
@@ -16,34 +17,51 @@ export default function AdminDonorsPage() {
   const [donors, setDonors] = useState<Donor[]>([]);
   const [role, setRole] = useState<AppRole | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
-  const [postalAddress, setPostalAddress] = useState("");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [province, setProvince] = useState("Alberta");
+  const [postalCode, setPostalCode] = useState("");
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>(
     []
   );
   const [submitting, setSubmitting] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   // Edit donor modal state
   const [editingDonor, setEditingDonor] = useState<Donor | null>(null);
-  const [editName, setEditName] = useState("");
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
   const [editMobile, setEditMobile] = useState("");
   const [editEmail, setEditEmail] = useState("");
-  const [editAddress, setEditAddress] = useState("");
+  const [editLine1, setEditLine1] = useState("");
+  const [editLine2, setEditLine2] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editProvince, setEditProvince] = useState("Alberta");
+  const [editPostalCode, setEditPostalCode] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const loadDonors = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams();
-    if (search.trim()) params.set("q", search.trim());
+    if (debouncedSearch) params.set("q", debouncedSearch);
     if (includeDeleted) params.set("includeDeleted", "true");
 
     const res = await fetch(`/api/admin/donors?${params.toString()}`);
@@ -56,11 +74,23 @@ export default function AdminDonorsPage() {
     setDonors(json.donors ?? []);
     setRole(json.role ?? null);
     setLoading(false);
-  }, [search, includeDeleted]);
+  }, [debouncedSearch, includeDeleted]);
 
   useEffect(() => {
     void loadDonors();
   }, [loadDonors]);
+
+  useEffect(() => {
+    if (!createModalOpen && !editingDonor) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setCreateModalOpen(false);
+        setEditingDonor(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createModalOpen, editingDonor]);
 
   async function submitDonor(confirmDuplicate: boolean) {
     setSubmitting(true);
@@ -71,10 +101,15 @@ export default function AdminDonorsPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        full_name: fullName,
+        first_name: firstName,
+        last_name: lastName,
         mobile_number: mobileNumber,
         email,
-        postal_address: postalAddress || null,
+        address_line1: addressLine1,
+        address_line2: addressLine2 || null,
+        city,
+        province,
+        postal_code: postalCode,
         confirm_duplicate: confirmDuplicate,
       }),
     });
@@ -95,10 +130,16 @@ export default function AdminDonorsPage() {
     setMessage(
       `Donor "${json.donor.full_name}" created (${json.donor.donor_code}).`
     );
-    setFullName("");
+    setFirstName("");
+    setLastName("");
     setMobileNumber("");
     setEmail("");
-    setPostalAddress("");
+    setAddressLine1("");
+    setAddressLine2("");
+    setCity("");
+    setProvince("Alberta");
+    setPostalCode("");
+    setCreateModalOpen(false);
     await loadDonors();
   }
 
@@ -138,11 +179,17 @@ export default function AdminDonorsPage() {
   }
 
   function openEditDonor(donor: Donor) {
+    const fallback = splitFullNameFallback(donor.full_name);
     setEditingDonor(donor);
-    setEditName(donor.full_name);
+    setEditFirstName(donor.first_name || fallback.firstName);
+    setEditLastName(donor.last_name || fallback.lastName);
     setEditMobile(donor.mobile_number);
     setEditEmail(donor.email);
-    setEditAddress(donor.postal_address ?? "");
+    setEditLine1(donor.address_line1 || donor.postal_address || "");
+    setEditLine2(donor.address_line2 || "");
+    setEditCity(donor.city || "");
+    setEditProvince(donor.province || "Alberta");
+    setEditPostalCode(donor.postal_code || "");
     setModalError(null);
   }
 
@@ -157,10 +204,15 @@ export default function AdminDonorsPage() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        full_name: editName,
+        first_name: editFirstName,
+        last_name: editLastName,
         mobile_number: editMobile,
         email: editEmail,
-        postal_address: editAddress,
+        address_line1: editLine1,
+        address_line2: editLine2 || null,
+        city: editCity,
+        province: editProvince,
+        postal_code: editPostalCode,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -176,12 +228,40 @@ export default function AdminDonorsPage() {
 
   const canSoftDeleteOrRestore =
     role === "super_admin" || role === "administrator";
+  const canCreateOrEdit =
+    canSoftDeleteOrRestore || role === "donation_manager";
 
   return (
     <div className="min-h-screen bg-white">
       <AdminTopBar title="Donor Management" />
 
-      <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-8">
+      <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-stone-900">
+              Donor Management
+            </h1>
+            <p className="text-sm text-stone-600">
+              {canCreateOrEdit
+                ? "Create, search, and manage donor profiles."
+                : "Read-only directory of donor profiles."}
+            </p>
+          </div>
+          {canCreateOrEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                setDuplicateMatches([]);
+                setError(null);
+                setCreateModalOpen(true);
+              }}
+              className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] shadow-sm"
+            >
+              + Create Donor
+            </button>
+          )}
+        </div>
+
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
@@ -193,29 +273,60 @@ export default function AdminDonorsPage() {
           </div>
         )}
 
-        {/* Create Offline Donor Profile */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitDonor(false);
-          }}
-          className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4"
-        >
-          <h1 className="text-lg font-bold text-stone-900">
-            Create Donor Profile
-          </h1>
+        {/* Create Offline Donor Profile Modal */}
+        {createModalOpen && canCreateOrEdit && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setCreateModalOpen(false)}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitDonor(false);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[calc(100vw-2rem)] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-stone-900">
+                  Create Donor Profile
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+                >
+                  Close
+                </button>
+              </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Full Name *
+                First Name *
               </label>
               <input
                 required
-                minLength={2}
-                maxLength={160}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Donor full name"
+                minLength={1}
+                maxLength={80}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="First name"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
+                Last Name *
+              </label>
+              <input
+                required
+                minLength={1}
+                maxLength={80}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Last name"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
@@ -254,17 +365,73 @@ export default function AdminDonorsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Postal Address *
+                Address Line 1 *
               </label>
               <input
                 required
-                minLength={5}
-                maxLength={500}
-                value={postalAddress}
-                onChange={(e) => setPostalAddress(e.target.value)}
-                placeholder="Street, City, Province, Postal Code"
+                minLength={2}
+                maxLength={200}
+                value={addressLine1}
+                onChange={(e) => setAddressLine1(e.target.value)}
+                placeholder="Street address"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
+                Address Line 2 (Optional)
+              </label>
+              <input
+                maxLength={200}
+                value={addressLine2}
+                onChange={(e) => setAddressLine2(e.target.value)}
+                placeholder="Apt, Suite, Unit"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  City *
+                </label>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Lethbridge"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Province *
+                </label>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={province}
+                  onChange={(e) => setProvince(e.target.value)}
+                  placeholder="Alberta"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Postal Code *
+                </label>
+                <input
+                  required
+                  minLength={3}
+                  maxLength={20}
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                  placeholder="T1K 8G2"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase"
+                />
+              </div>
             </div>
           </div>
 
@@ -300,14 +467,25 @@ export default function AdminDonorsPage() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full sm:w-auto rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
-          >
-            {submitting ? "Saving..." : "Create Donor"}
-          </button>
-        </form>
+          <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(false)}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+            >
+              {submitting ? "Saving..." : "Create Donor"}
+            </button>
+          </div>
+            </form>
+          </div>
+        )}
 
         {/* Search & Donor Directory */}
         <section className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm space-y-4">
@@ -323,7 +501,9 @@ export default function AdminDonorsPage() {
                 placeholder="Search name, mobile, email, or DNR-..."
                 className="w-full sm:w-72 rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
               />
-              {(canSoftDeleteOrRestore || role === "auditor") && (
+              {(canSoftDeleteOrRestore ||
+                role === "auditor" ||
+                role === "campaign_manager") && (
                 <label className="flex items-center gap-1.5 text-xs text-stone-600">
                   <input
                     type="checkbox"
@@ -374,7 +554,9 @@ export default function AdminDonorsPage() {
                       </td>
                       <td className="px-3 py-2.5">{d.email}</td>
                       <td className="px-3 py-2.5 text-right whitespace-nowrap space-x-1.5">
-                        {role !== "auditor" && !d.is_deleted && (
+                        {role !== "auditor" &&
+                          role !== "campaign_manager" &&
+                          !d.is_deleted && (
                           <button
                             type="button"
                             onClick={() => openEditDonor(d)}
@@ -443,17 +625,30 @@ export default function AdminDonorsPage() {
               </div>
             )}
 
-            <div className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-2 min-w-0">
               <div className="min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Full Name *
+                  First Name *
                 </label>
                 <input
                   required
-                  minLength={2}
-                  maxLength={160}
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
+                  minLength={1}
+                  maxLength={80}
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Last Name *
+                </label>
+                <input
+                  required
+                  minLength={1}
+                  maxLength={80}
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -486,18 +681,70 @@ export default function AdminDonorsPage() {
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div className="min-w-0">
+              <div className="sm:col-span-2 min-w-0">
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Postal Address *
+                  Address Line 1 *
                 </label>
                 <input
                   required
-                  minLength={5}
-                  maxLength={500}
-                  value={editAddress}
-                  onChange={(e) => setEditAddress(e.target.value)}
+                  minLength={2}
+                  maxLength={200}
+                  value={editLine1}
+                  onChange={(e) => setEditLine1(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
+              </div>
+              <div className="sm:col-span-2 min-w-0">
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Address Line 2 (Optional)
+                </label>
+                <input
+                  maxLength={200}
+                  value={editLine2}
+                  onChange={(e) => setEditLine2(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2 grid gap-3 sm:grid-cols-3 min-w-0">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    City *
+                  </label>
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={editCity}
+                    onChange={(e) => setEditCity(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Province *
+                  </label>
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    value={editProvince}
+                    onChange={(e) => setEditProvince(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Postal Code *
+                  </label>
+                  <input
+                    required
+                    minLength={3}
+                    maxLength={20}
+                    value={editPostalCode}
+                    onChange={(e) => setEditPostalCode(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase"
+                  />
+                </div>
               </div>
             </div>
 

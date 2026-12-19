@@ -69,7 +69,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAuthenticatedPermission("campaign:manage");
+  const auth = await requireAuthenticatedPermission("receipt:approve_cancellation");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

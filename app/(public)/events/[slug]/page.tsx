@@ -7,7 +7,7 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { getInstitutionDetails } from "@/lib/institution";
 import { getPublicEventBySlug } from "@/modules/public/queries";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function PublicEventDetailPage({
   params,
@@ -25,7 +25,7 @@ export default async function PublicEventDetailPage({
   const { event, albums } = result;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFBF5]">
+    <div className="min-h-screen flex flex-col bg-white">
       <PublicHeader institutionName={institution.name} />
 
       <main className="flex-1 mx-auto max-w-6xl w-full px-4 py-12 space-y-10">

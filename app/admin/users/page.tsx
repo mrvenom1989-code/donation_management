@@ -6,6 +6,8 @@ import type { AppRole } from "@/types/domain";
 
 interface ManagedUser {
   id: string;
+  first_name?: string | null;
+  last_name?: string | null;
   full_name: string;
   email: string;
   role: AppRole;
@@ -17,6 +19,7 @@ const ALL_ROLES: Array<{ value: AppRole; label: string }> = [
   { value: "super_admin", label: "Super Admin" },
   { value: "administrator", label: "Administrator" },
   { value: "donation_manager", label: "Donation Manager" },
+  { value: "campaign_manager", label: "Campaign Manager" },
   { value: "auditor", label: "Auditor" },
 ];
 
@@ -27,7 +30,8 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>("donation_manager");
@@ -73,7 +77,8 @@ export default function AdminUsersPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        full_name: fullName,
+        first_name: firstName,
+        last_name: lastName,
         email,
         password,
         role,
@@ -90,7 +95,8 @@ export default function AdminUsersPage() {
     setMessage(
       `Account created for ${json.user.email} (${json.user.role}).`
     );
-    setFullName("");
+    setFirstName("");
+    setLastName("");
     setEmail("");
     setPassword("");
     setRole("donation_manager");
@@ -156,23 +162,37 @@ export default function AdminUsersPage() {
             </h1>
             <p className="text-xs text-stone-500">
               {actorRole === "super_admin"
-                ? "As Super Admin, you can create Super Admin, Administrator, Donation Manager, and Auditor accounts."
-                : "As Administrator, you can create Administrator, Donation Manager, and Auditor accounts (Super Admin accounts require Super Admin)."}
+                ? "As Super Admin, you can create Super Admin, Administrator, Donation Manager, Campaign Manager, and Auditor accounts."
+                : "As Administrator, you can create Administrator, Donation Manager, Campaign Manager, and Auditor accounts (Super Admin accounts require Super Admin)."}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Full Name *
+                First Name *
               </label>
               <input
                 required
-                minLength={2}
-                maxLength={150}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Full name"
+                minLength={1}
+                maxLength={80}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="First name"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
+                Last Name *
+              </label>
+              <input
+                required
+                minLength={1}
+                maxLength={80}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Last name"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>

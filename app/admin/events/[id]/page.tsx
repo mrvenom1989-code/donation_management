@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import type { AppRole } from "@/types/domain";
 
 interface AdminAlbum {
   id: string;
@@ -27,6 +28,7 @@ export default function AdminEventAlbumsPage() {
 
   const [event, setEvent] = useState<AdminEventSummary | null>(null);
   const [albums, setAlbums] = useState<AdminAlbum[]>([]);
+  const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export default function AdminEventAlbumsPage() {
     }
     setEvent(json.event ?? null);
     setAlbums(json.albums ?? []);
+    setRole(json.role ?? null);
     setLoading(false);
   }, [eventId]);
 
@@ -178,6 +181,10 @@ export default function AdminEventAlbumsPage() {
           </div>
         )}
 
+        {role &&
+          (role === "super_admin" ||
+            role === "administrator" ||
+            role === "campaign_manager") && (
         <form
           onSubmit={handleCreateAlbum}
           className="rounded-2xl border border-amber-200/80 bg-white p-6 shadow-sm space-y-4"
@@ -224,16 +231,28 @@ export default function AdminEventAlbumsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-stone-700 mb-1.5">
               Album Photos (JPEG, PNG, WebP — max 5 MB each)
             </label>
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setFiles(e.target.files)}
-              className="block w-full text-xs text-stone-600"
-            />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                <span>
+                  {files && files.length > 0 ? "Change Photos" : "Upload Photos"}
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setFiles(e.target.files)}
+                  className="sr-only"
+                />
+              </label>
+              <span className="text-xs text-stone-600">
+                {files && files.length > 0
+                  ? `${files.length} photo(s) selected`
+                  : "No photos selected"}
+              </span>
+            </div>
           </div>
 
           <button
@@ -244,6 +263,7 @@ export default function AdminEventAlbumsPage() {
             {submitting ? "Uploading..." : "Create Album"}
           </button>
         </form>
+        )}
 
         <section className="rounded-2xl border border-amber-200/80 bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-bold text-stone-900">Existing Albums</h2>
@@ -264,22 +284,30 @@ export default function AdminEventAlbumsPage() {
                         {a.is_published ? "Published" : "Hidden"}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleTogglePublish(a)}
-                        className="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                      >
-                        {a.is_published ? "Unpublish" : "Publish"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleSoftDelete(a)}
-                        className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    {role === "super_admin" ||
+                    role === "administrator" ||
+                    role === "campaign_manager" ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleTogglePublish(a)}
+                          className="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          {a.is_published ? "Unpublish" : "Publish"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSoftDelete(a)}
+                          className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
+                        Read-only
+                      </span>
+                    )}
                   </div>
                   {a.photo_urls.length > 0 && (
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
@@ -294,13 +322,17 @@ export default function AdminEventAlbumsPage() {
                             alt={`${a.title} photo ${idx + 1}`}
                             className="h-full w-full object-cover"
                           />
-                          <button
-                            type="button"
-                            onClick={() => void handleRemoveAlbumPhoto(a, url)}
-                            className="absolute top-1 right-1 rounded bg-red-700 px-1 py-0.5 text-[10px] font-semibold text-white"
-                          >
-                            X
-                          </button>
+                          {(role === "super_admin" ||
+                            role === "administrator" ||
+                            role === "campaign_manager") && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveAlbumPhoto(a, url)}
+                              className="absolute top-1 right-1 rounded bg-red-700 px-1 py-0.5 text-[10px] font-semibold text-white"
+                            >
+                              X
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>

@@ -164,9 +164,19 @@ export default function AdminExpensesPage() {
     void loadExpenses();
   }, [loadExpenses]);
 
+  useEffect(() => {
+    if (!modalOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setModalOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen]);
+
   const isAdmin = role === "super_admin" || role === "administrator";
   const canOperate = isAdmin || role === "donation_manager";
-  const canViewDeleted = isAdmin || role === "auditor";
+  const canViewDeleted =
+    isAdmin || role === "auditor" || role === "campaign_manager";
 
   async function loadAttachments(expenseId: string) {
     setAttachFile(null);
@@ -540,6 +550,7 @@ export default function AdminExpensesPage() {
                   setMethodFilter("");
                   setStartDateFilter("");
                   setEndDateFilter("");
+                  setIncludeDeleted(false);
                 }}
                 className="text-xs font-medium text-[#8B0000] hover:underline"
               >
@@ -976,14 +987,22 @@ export default function AdminExpensesPage() {
                     )}
                     {canOperate && !editingExpense.is_deleted && (
                       <div className="pt-1 flex flex-wrap items-center gap-2">
-                        <input
-                          type="file"
-                          accept="application/pdf,image/jpeg,image/png,image/webp"
-                          onChange={(e) =>
-                            setAttachFile(e.target.files?.[0] ?? null)
-                          }
-                          className="flex-1 min-w-[200px] text-xs text-stone-600"
-                        />
+                        <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                          <span>
+                            {attachFile ? "Change File" : "Choose Proof File"}
+                          </span>
+                          <input
+                            type="file"
+                            accept="application/pdf,image/jpeg,image/png,image/webp"
+                            onChange={(e) =>
+                              setAttachFile(e.target.files?.[0] ?? null)
+                            }
+                            className="sr-only"
+                          />
+                        </label>
+                        <span className="flex-1 min-w-[140px] truncate text-xs text-stone-600">
+                          {attachFile ? attachFile.name : "No file selected"}
+                        </span>
                         <button
                           type="button"
                           disabled={!attachFile || uploadingAtt}
@@ -997,12 +1016,24 @@ export default function AdminExpensesPage() {
                   </>
                 ) : (
                   <div className="space-y-1.5">
-                    <input
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={(e) => setAttachFile(e.target.files?.[0] ?? null)}
-                      className="block w-full text-xs text-stone-600"
-                    />
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">
+                        <span>
+                          {attachFile ? "Change Proof File" : "Upload Proof File"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png,image/webp"
+                          onChange={(e) =>
+                            setAttachFile(e.target.files?.[0] ?? null)
+                          }
+                          className="sr-only"
+                        />
+                      </label>
+                      <span className="text-xs text-stone-600 truncate max-w-[240px]">
+                        {attachFile ? attachFile.name : "No file selected"}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-stone-500">
                       Optional: attach a bill, invoice, or receipt (PDF, JPEG,
                       PNG, WebP) — it will upload when you save.

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { hasPermission } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
-  return NextResponse.json({ campaigns: data ?? [] });
+  return NextResponse.json({ campaigns: data ?? [], role: auth.actor.role });
 }
 
 export async function POST(request: Request) {
@@ -113,5 +114,6 @@ export async function POST(request: Request) {
     new_values: data,
   });
 
+  revalidatePublicSite();
   return NextResponse.json({ campaign: data }, { status: 201 });
 }

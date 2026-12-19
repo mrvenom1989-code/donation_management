@@ -43,7 +43,7 @@ function getRowAccent(rank: number): string {
 export function LeaderboardTable({ entries }: LeaderboardTableProps) {
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-3.5 sm:px-5 py-4">
         <div>
           <h3 className="text-base font-bold text-stone-900">
             Public Contributor Leaderboard
@@ -59,21 +59,21 @@ export function LeaderboardTable({ entries }: LeaderboardTableProps) {
           No verified public contributions recorded yet.
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-stone-100 text-sm">
+        <div className="overflow-x-auto min-w-0">
+          <table className="w-full divide-y divide-stone-100 text-xs sm:text-sm">
             <thead className="bg-stone-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-stone-500">
               <tr>
-                <th scope="col" className="px-4 py-3 w-20">
+                <th scope="col" className="px-2.5 sm:px-4 py-3 w-12 sm:w-20">
                   Rank
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="px-2 sm:px-4 py-3">
                   Contributor
                 </th>
-                <th scope="col" className="px-4 py-3 text-right">
+                <th scope="col" className="hidden sm:table-cell px-4 py-3 text-right">
                   Donations
                 </th>
-                <th scope="col" className="px-4 py-3 text-right">
-                  Total Contributed
+                <th scope="col" className="px-2.5 sm:px-4 py-3 text-right whitespace-nowrap">
+                  Total
                 </th>
               </tr>
             </thead>
@@ -83,18 +83,24 @@ export function LeaderboardTable({ entries }: LeaderboardTableProps) {
                   key={`${entry.rank}-${entry.displayName}`}
                   className={`transition-colors ${getRowAccent(entry.rank)}`}
                 >
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-2.5 sm:px-4 py-3 whitespace-nowrap">
                     {getRankBadge(entry.rank)}
                   </td>
-                  <td className="px-4 py-3 font-semibold text-stone-900">
-                    {entry.displayName}
+                  <td className="px-2 sm:px-4 py-3 min-w-0 max-w-[160px] sm:max-w-none">
+                    <div className="font-semibold text-stone-900 truncate">
+                      {entry.displayName}
+                    </div>
+                    <div className="sm:hidden text-[11px] text-stone-500 mt-0.5">
+                      {entry.publicDonationCount} gift
+                      {entry.publicDonationCount === 1 ? "" : "s"}
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <td className="hidden sm:table-cell px-4 py-3 text-right whitespace-nowrap">
                     <span className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-700">
                       {entry.publicDonationCount}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-[#8B0000] whitespace-nowrap">
+                  <td className="px-2.5 sm:px-4 py-3 text-right font-bold text-[#8B0000] whitespace-nowrap">
                     {entry.lifetimeFormatted}
                   </td>
                 </tr>

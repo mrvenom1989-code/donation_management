@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { revalidatePublicEvents } from "@/lib/cache/revalidate-public";
 import { uploadEventPhotoToDrive } from "@/lib/integrations/google-drive";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 
@@ -40,7 +41,7 @@ export async function GET() {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
-  return NextResponse.json({ events: data ?? [] });
+  return NextResponse.json({ events: data ?? [], role: auth.actor.role });
 }
 
 export async function POST(request: Request) {
@@ -157,5 +158,6 @@ export async function POST(request: Request) {
     new_values: data,
   });
 
+  revalidatePublicEvents(data.slug);
   return NextResponse.json({ event: data }, { status: 201 });
 }

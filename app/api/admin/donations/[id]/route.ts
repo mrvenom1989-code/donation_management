@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { assertPermission } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
@@ -221,5 +222,6 @@ export async function PATCH(
     reason: input.edit_reason || input.reason || null,
   });
 
+  revalidatePublicSite();
   return NextResponse.json({ donation: updated });
 }

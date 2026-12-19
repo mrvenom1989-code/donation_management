@@ -3,13 +3,18 @@ import { canCreateRole, hasPermission } from "@/lib/permissions/rbac";
 import { generateReceiptPdf } from "@/modules/receipts/pdf";
 import { toCsvBuffer } from "@/modules/reports/export-formats";
 import { computeUtilizationSummary } from "@/modules/expenses/rules";
+import { isAmountEligibleForReceipt } from "@/modules/receipts/rules";
+import { formatPostalAddress } from "@/lib/utilities/donor-fields";
 
 describe("Security & RBAC Regression Checks", () => {
-  it("blocks Donation Manager from reading audit logs and managing super admins", () => {
+  it("blocks Donation Manager from reading audit logs, reversing donations, and managing super admins", () => {
     expect(hasPermission("donation_manager", "audit:read")).toBe(false);
     expect(hasPermission("donation_manager", "report:export")).toBe(false);
     expect(hasPermission("donation_manager", "donor:soft_delete")).toBe(false);
     expect(hasPermission("donation_manager", "expense:soft_delete")).toBe(false);
+    expect(hasPermission("donation_manager", "donation:reverse")).toBe(false);
+    expect(hasPermission("administrator", "donation:reverse")).toBe(true);
+    expect(hasPermission("super_admin", "donation:reverse")).toBe(true);
   });
 
   it("blocks Auditor from mutating operational records or notifications", () => {
@@ -102,5 +107,65 @@ describe("Expense Utilization Disambiguation", () => {
     expect(rows.map((r) => r.label)).toContain(
       "Diwali Fund (diwali-2025 · Archived)"
     );
+  });
+});
+
+describe("Enhancements: Receipt Minimum, Campaign Manager Role & Structured Address", () => {
+  it("only allows receipts for donations of $51.00 or more", () => {
+    expect(isAmountEligibleForReceipt("50.00")).toBe(false);
+    expect(isAmountEligibleForReceipt("50.99")).toBe(false);
+    expect(isAmountEligibleForReceipt("51.00")).toBe(true);
+    expect(isAmountEligibleForReceipt("140000.00")).toBe(true);
+  });
+
+  it("grants Campaign Manager read-only audit/donation access plus campaign/event management", () => {
+    expect(hasPermission("campaign_manager", "campaign:manage")).toBe(true);
+    expect(hasPermission("campaign_manager", "donation:read_all")).toBe(true);
+    expect(hasPermission("campaign_manager", "donor:read_all")).toBe(true);
+    expect(hasPermission("campaign_manager", "audit:read")).toBe(true);
+    expect(hasPermission("campaign_manager", "report:export")).toBe(true);
+    expect(hasPermission("campaign_manager", "donation:create")).toBe(false);
+    expect(hasPermission("campaign_manager", "donor:update")).toBe(false);
+    expect(hasPermission("campaign_manager", "receipt:issue")).toBe(false);
+    expect(canCreateRole("administrator", "campaign_manager")).toBe(true);
+  });
+
+  it("formats structured donor addresses cleanly with optional line 2", () => {
+    expect(
+      formatPostalAddress({
+        address_line1: "240 Heritage Blvd West",
+        address_line2: "Unit 6",
+        city: "Lethbridge",
+        province: "Alberta",
+        postal_code: "t1k 7h3",
+      })
+    ).toBe("240 Heritage Blvd West, Unit 6, Lethbridge, Alberta T1K 7H3");
+
+    expect(
+      formatPostalAddress({
+        address_line1: "1500 Sixmileway South",
+        address_line2: "",
+        city: "Lethbridge",
+        province: "Alberta",
+        postal_code: "T1K 8G2",
+      })
+    ).toBe("1500 Sixmileway South, Lethbridge, Alberta T1K 8G2");
+  });
+
+  it("appends totals row at the bottom of CSV exports", () => {
+    const csv = toCsvBuffer(
+      [
+        { key: "ref", header: "Ref ID" },
+        { key: "amount", header: "Amount ($)" },
+      ],
+      [
+        { ref: "DN-1", amount: "100.00" },
+        { ref: "DN-2", amount: "250.50" },
+      ],
+      { ref: "TOTAL", amount: "350.50" }
+    ).toString("utf8");
+
+    const lines = csv.split("\r\n");
+    expect(lines[lines.length - 1]).toBe("TOTAL,350.50");
   });
 });

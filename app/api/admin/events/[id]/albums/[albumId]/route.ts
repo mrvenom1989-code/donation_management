@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicEvents } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { trashDriveFile } from "@/lib/integrations/google-drive";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
@@ -99,5 +100,6 @@ export async function PATCH(
     reason: input.deletion_reason ?? null,
   });
 
+  revalidatePublicEvents();
   return NextResponse.json({ album: updated });
 }

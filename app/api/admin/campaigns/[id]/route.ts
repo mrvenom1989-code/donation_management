@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { z } from "zod";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 
@@ -135,5 +136,6 @@ export async function PATCH(
     reason: input.deletion_reason ?? null,
   });
 
+  revalidatePublicSite();
   return NextResponse.json({ campaign: updated });
 }

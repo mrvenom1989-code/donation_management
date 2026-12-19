@@ -19,12 +19,18 @@ function escapeCsvCell(value: unknown): string {
 
 export function toCsvBuffer(
   columns: ReadonlyArray<ExportColumn>,
-  rows: ReadonlyArray<Record<string, unknown>>
+  rows: ReadonlyArray<Record<string, unknown>>,
+  totalsRow?: Record<string, unknown> | null
 ): Buffer {
   const headerLine = columns.map((c) => escapeCsvCell(c.header)).join(",");
   const dataLines = rows.map((row) =>
     columns.map((c) => escapeCsvCell(row[c.key])).join(",")
   );
+  if (totalsRow) {
+    dataLines.push(
+      columns.map((c) => escapeCsvCell(totalsRow[c.key])).join(",")
+    );
+  }
   return Buffer.from([headerLine, ...dataLines].join("\r\n"), "utf8");
 }
 
@@ -32,7 +38,8 @@ export async function toXlsxBuffer(
   sheetName: string,
   title: string,
   columns: ReadonlyArray<ExportColumn>,
-  rows: ReadonlyArray<Record<string, unknown>>
+  rows: ReadonlyArray<Record<string, unknown>>,
+  totalsRow?: Record<string, unknown> | null
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(sheetName.slice(0, 31));
@@ -48,6 +55,23 @@ export async function toXlsxBuffer(
     sheet.addRow(columns.map((c) => row[c.key] ?? ""));
   }
 
+  if (totalsRow) {
+    const totalExcelRow = sheet.addRow(
+      columns.map((c) => totalsRow[c.key] ?? "")
+    );
+    totalExcelRow.font = { bold: true };
+    totalExcelRow.eachCell((cell) => {
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFB45309" } },
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFFEF3C7" },
+      };
+    });
+  }
+
   columns.forEach((col, i) => {
     sheet.getColumn(i + 1).width = col.width ?? 20;
   });
@@ -60,7 +84,8 @@ export async function toPdfBuffer(
   title: string,
   subtitle: string,
   columns: ReadonlyArray<ExportColumn>,
-  rows: ReadonlyArray<Record<string, unknown>>
+  rows: ReadonlyArray<Record<string, unknown>>,
+  totalsRow?: Record<string, unknown> | null
 ): Promise<Buffer> {
   const pdfDoc = await PDFDocument.create();
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -131,6 +156,32 @@ export async function toPdfBuffer(
       });
     });
     y -= 14;
+  }
+
+  if (totalsRow) {
+    if (y < 46) {
+      page = pdfDoc.addPage(pageSize);
+      y = pageSize[1] - 40;
+      drawHeader();
+    }
+    page.drawLine({
+      start: { x: margin, y: y + 8 },
+      end: { x: pageSize[0] - margin, y: y + 8 },
+      thickness: 0.8,
+      color: rgb(0.55, 0.25, 0.05),
+    });
+    y -= 2;
+    columns.forEach((col, idx) => {
+      const text =
+        totalsRow[col.key] == null ? "" : String(totalsRow[col.key]).slice(0, 26);
+      page.drawText(text, {
+        x: margin + idx * colWidth,
+        y,
+        size: 8,
+        font: fontBold,
+        color: rgb(0.15, 0.13, 0.12),
+      });
+    });
   }
 
   const bytes = await pdfDoc.save();

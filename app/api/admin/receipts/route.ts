@@ -9,6 +9,7 @@ import {
   buildReceiptPdfBytes,
   loadReceiptContext,
 } from "@/modules/receipts/load-receipt-pdf";
+import { isAmountEligibleForReceipt } from "@/modules/receipts/rules";
 
 const issueReceiptSchema = z.object({
   donation_id: z.string().uuid(),
@@ -61,6 +62,30 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const { data: donationRow, error: donationLookupErr } = await auth.supabase
+    .from("donations")
+    .select("id, amount, is_deleted")
+    .eq("id", parsed.data.donation_id)
+    .eq("is_deleted", false)
+    .maybeSingle();
+
+  if (donationLookupErr || !donationRow) {
+    return NextResponse.json(
+      { error: "Donation not found." },
+      { status: 404 }
+    );
+  }
+
+  if (!isAmountEligibleForReceipt(donationRow.amount)) {
+    return NextResponse.json(
+      {
+        error:
+          "Official receipts can only be issued for donations greater than $50.00 ($51.00 and above).",
+      },
       { status: 400 }
     );
   }

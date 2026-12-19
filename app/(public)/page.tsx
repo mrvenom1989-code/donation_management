@@ -7,7 +7,7 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { getInstitutionDetails } from "@/lib/institution";
 import { getPublicHomeData } from "@/modules/public/queries";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function PublicHomePage() {
   const institution = getInstitutionDetails();
@@ -23,8 +23,10 @@ export default async function PublicHomePage() {
           <div className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/ayodhya-ram-mandir-hero.jpg"
+              src="/images/ayodhya-ram-mandir-hero.webp"
               alt="Ayodhya Shri Ram Mandir at golden hour"
+              fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-stone-950/80 via-stone-950/45 to-stone-950/15" />
@@ -69,7 +71,7 @@ export default async function PublicHomePage() {
               <div className="rounded-2xl border border-amber-200/80 bg-white/95 backdrop-blur-sm p-5 shadow-xl max-w-xs text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/images/sanatan_nobg.png"
+                  src="/images/sanatan_logo_ui.png"
                   alt="Sanatan Hindu Society of Southern Alberta Emblem"
                   className="mx-auto h-36 w-36 object-contain"
                 />

@@ -3,26 +3,37 @@ import { z } from "zod";
 import { canCreateRole } from "@/lib/permissions/rbac";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { formatFullName, splitFullNameFallback } from "@/lib/utilities/donor-fields";
 import type { AppRole } from "@/types/domain";
 
-const createUserSchema = z.object({
-  full_name: z.string().trim().min(2).max(150),
-  email: z.string().trim().email().max(200),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(128)
-    .refine(
-      (v) => v.trim().length >= 8 && v === v.trim(),
-      "Password must be at least 8 non-space characters with no leading or trailing spaces."
-    ),
-  role: z.enum([
-    "super_admin",
-    "administrator",
-    "donation_manager",
-    "auditor",
-  ]),
-});
+const createUserSchema = z
+  .object({
+    first_name: z.string().trim().min(1).max(80).optional(),
+    last_name: z.string().trim().min(1).max(80).optional(),
+    full_name: z.string().trim().min(2).max(150).optional(),
+    email: z.string().trim().email().max(200),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(128)
+      .refine(
+        (v) => v.trim().length >= 8 && v === v.trim(),
+        "Password must be at least 8 non-space characters with no leading or trailing spaces."
+      ),
+    role: z.enum([
+      "super_admin",
+      "administrator",
+      "donation_manager",
+      "campaign_manager",
+      "auditor",
+    ]),
+  })
+  .refine(
+    (d) =>
+      Boolean(d.first_name?.trim() && d.last_name?.trim()) ||
+      Boolean(d.full_name?.trim()),
+    { message: "First name and last name are required." }
+  );
 
 export async function GET() {
   const auth = await requireAuthenticatedPermission("user:manage_operational");
@@ -32,7 +43,7 @@ export async function GET() {
 
   let query = auth.supabase
     .from("profiles")
-    .select("id, full_name, email, role, is_active, is_deleted, created_at")
+    .select("id, first_name, last_name, full_name, email, role, is_active, is_deleted, created_at")
     .eq("is_deleted", false)
     .neq("role", "donor")
     .order("created_at", { ascending: false });
@@ -83,12 +94,21 @@ export async function POST(request: Request) {
   const adminClient = createSupabaseAdminClient();
   const normalizedEmail = input.email.toLowerCase();
 
+  const fallback = splitFullNameFallback(input.full_name);
+  const firstName = (input.first_name ?? fallback.firstName).trim();
+  const lastName = (input.last_name ?? fallback.lastName).trim();
+  const fullName = formatFullName(firstName, lastName) || (input.full_name ?? "").trim();
+
   const { data: createdAuth, error: authErr } =
     await adminClient.auth.admin.createUser({
       email: normalizedEmail,
       password: input.password,
       email_confirm: true,
-      user_metadata: { full_name: input.full_name },
+      user_metadata: {
+        first_name: firstName,
+        last_name: lastName,
+        full_name: fullName,
+      },
     });
 
   if (authErr || !createdAuth.user) {
@@ -104,7 +124,9 @@ export async function POST(request: Request) {
       {
         id: createdAuth.user.id,
         role: targetRole,
-        full_name: input.full_name,
+        first_name: firstName,
+        last_name: lastName,
+        full_name: fullName,
         email: normalizedEmail,
         is_active: true,
         is_deleted: false,
@@ -113,7 +135,7 @@ export async function POST(request: Request) {
       },
       { onConflict: "id" }
     )
-    .select("id, full_name, email, role, is_active, is_deleted, created_at")
+    .select("id, first_name, last_name, full_name, email, role, is_active, is_deleted, created_at")
     .single();
 
   if (profErr) {

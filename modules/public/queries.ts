@@ -1,4 +1,4 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import {
   computeCampaignProgressPercent,
   computeRemainingFormatted,
@@ -32,7 +32,7 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
     };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient();
 
   const [campaignsRes, leaderboardRes, recentRes, eventsCountRes] =
     await Promise.all([
@@ -120,7 +120,7 @@ export async function getAllPublicEvents(): Promise<PublicEventItem[]> {
   ) {
     return [];
   }
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient();
   const [eventsRes, albumsRes] = await Promise.all([
     supabase
       .from("community_events")
@@ -187,7 +187,7 @@ export async function getPublicEventBySlug(slug: string): Promise<{
     return null;
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient();
   const { data: ev } = await supabase
     .from("community_events")
     .select(

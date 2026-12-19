@@ -55,8 +55,11 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
         <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/sanatan_nobg.png"
+            src="/images/sanatan_logo_ui.png"
             alt="Sanatan Hindu Society of Southern Alberta logo"
+            width={44}
+            height={44}
+            decoding="async"
             className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 object-contain"
           />
           <div className="min-w-0">

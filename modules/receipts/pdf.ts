@@ -77,7 +77,7 @@ export async function generateReceiptPdf(
     // Logo optional if missing in test environment
   }
 
-  const drawCenteredRight = (
+  const drawCenteredHeader = (
     text: string,
     y: number,
     size: number,
@@ -85,23 +85,21 @@ export async function generateReceiptPdf(
     color: ReturnType<typeof rgb>
   ) => {
     const textWidth = font.widthOfTextAtSize(text, size);
-    const centerAreaStart = margin + 96;
-    const centerAreaWidth = contentWidth - 96;
-    const x = centerAreaStart + (centerAreaWidth - textWidth) / 2;
+    const x = (width - textWidth) / 2;
     page.drawText(text, { x, y, size, font, color });
   };
 
-  drawCenteredRight("SANATAN HINDU SOCIETY", height - 58, 15, fontBold, navy);
-  drawCenteredRight("OF SOUTHERN ALBERTA", height - 76, 15, fontBold, crimson);
-  drawCenteredRight(institution.address, height - 92, 9.5, fontRegular, mutedText);
-  drawCenteredRight(
+  drawCenteredHeader("SANATAN HINDU SOCIETY", height - 58, 15, fontBold, navy);
+  drawCenteredHeader("OF SOUTHERN ALBERTA", height - 76, 15, fontBold, crimson);
+  drawCenteredHeader(institution.address, height - 92, 9.5, fontRegular, mutedText);
+  drawCenteredHeader(
     `Email: ${institution.email}`,
     height - 105,
     9.5,
     fontRegular,
     mutedText
   );
-  drawCenteredRight(
+  drawCenteredHeader(
     `Charitable Registration No.: ${institution.registrationNumber}`,
     height - 118,
     9.5,
@@ -317,7 +315,9 @@ export async function generateReceiptPdf(
   const amountFormatted = formatCadFromCents(giftCents);
   const advantageFormatted = formatCadFromCents(advantageCents);
   const eligibleFormatted = formatCadFromCents(eligibleCents);
-  const amountWords = amountToCanadianDollarsWords(input.amount);
+  const amountWords = amountToCanadianDollarsWords(
+    (eligibleCents / 100).toFixed(2)
+  );
 
   const detailRows: Array<[string, string, string?]> = [
     ["Amount of gift", amountFormatted, "CAD"],
@@ -507,9 +507,9 @@ export async function generateReceiptPdf(
     color: mutedText,
   });
 
-  // 7. Bottom CRA Regulatory Footer Box (exact wording requested)
+  // 7. Bottom CRA Regulatory Footer Box
   const footTop = sigTop - sigH - 12;
-  const footH = 74;
+  const footH = 54;
   page.drawRectangle({
     x: margin,
     y: footTop - footH,
@@ -523,36 +523,78 @@ export async function generateReceiptPdf(
     "This receipt is issued by Sanatan Hindu Society of Southern Alberta, a registered charity.",
     {
       x: margin + 8,
-      y: footTop - 14,
+      y: footTop - 15,
       size: 8.2,
       font: fontBold,
       color: mutedText,
     }
   );
   page.drawText(
-    "The receipt is valid only for the eligible amount of the gift shown above. For cash gifts, the donation amount and eligible amount may be\nthe same where no advantage is provided to the donor.",
+    "The receipt is valid only for the eligible amount of the gift shown above.",
     {
       x: margin + 8,
-      y: footTop - 27,
+      y: footTop - 29,
       size: 8,
-      lineHeight: 11,
       font: fontRegular,
       color: mutedText,
       maxWidth: contentWidth - 16,
     }
   );
   page.drawText(
-    "Official donation receipts must contain the information required under the Income Tax Regulations. Donors should retain this receipt for\ntheir records.",
+    "Donors should retain this receipt for their records.",
     {
       x: margin + 8,
-      y: footTop - 52,
+      y: footTop - 42,
       size: 8,
-      lineHeight: 11,
       font: fontRegular,
       color: mutedText,
       maxWidth: contentWidth - 16,
     }
   );
+
+  // 8. Thank You Footer with Namaste image icons
+  const thankText = "Thank you for your generous donation";
+  const thankSize = 11.5;
+  const thankW = fontBold.widthOfTextAtSize(thankText, thankSize);
+  const thankY = footTop - footH - 26;
+  const thankX = (width - thankW) / 2;
+
+  try {
+    const namastePath = path.join(
+      process.cwd(),
+      "public",
+      "images",
+      "namaste.png"
+    );
+    const namasteBytes = await fs.readFile(namastePath);
+    const namasteImg = await pdfDoc.embedPng(namasteBytes);
+    const iconH = 17;
+    const iconW = (namasteImg.width / namasteImg.height) * iconH;
+    const iconY = thankY - 3;
+
+    page.drawImage(namasteImg, {
+      x: thankX - iconW - 6,
+      y: iconY,
+      width: iconW,
+      height: iconH,
+    });
+    page.drawImage(namasteImg, {
+      x: thankX + thankW + 6,
+      y: iconY,
+      width: iconW,
+      height: iconH,
+    });
+  } catch {
+    // Optional if missing in isolated test environments
+  }
+
+  page.drawText(thankText, {
+    x: thankX,
+    y: thankY,
+    size: thankSize,
+    font: fontBold,
+    color: crimson,
+  });
 
   return pdfDoc.save();
 }

@@ -5,7 +5,7 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { getInstitutionDetails } from "@/lib/institution";
 import { getAllPublicEvents } from "@/modules/public/queries";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function PublicEventsPage() {
   const institution = getInstitutionDetails();

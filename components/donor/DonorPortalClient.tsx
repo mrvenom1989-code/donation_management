@@ -232,6 +232,10 @@ export function DonorPortalClient() {
             </label>
             <input
               required
+              type="number"
+              step="0.01"
+              min="1"
+              inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="101.00"

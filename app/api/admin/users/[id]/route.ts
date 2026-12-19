@@ -10,6 +10,7 @@ const updateUserSchema = z.object({
       "super_admin",
       "administrator",
       "donation_manager",
+      "campaign_manager",
       "auditor",
       "donor",
     ])
@@ -91,7 +92,7 @@ export async function PATCH(
     .from("profiles")
     .update(updates)
     .eq("id", id)
-    .select("id, full_name, email, role, is_active, is_deleted, created_at")
+    .select("id, first_name, last_name, full_name, email, role, is_active, is_deleted, created_at")
     .single();
 
   if (updateError) {
