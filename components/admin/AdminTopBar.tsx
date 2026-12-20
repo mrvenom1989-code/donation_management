@@ -6,20 +6,42 @@ import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
+import { hasPermission } from "@/lib/permissions/rbac";
+import type { AppRole } from "@/types/domain";
+
 const NAV_ITEMS = [
-  ["/admin", "Dashboard"],
-  ["/admin/donations", "Donations"],
-  ["/admin/expenses", "Expenses"],
-  ["/admin/donors", "Donors"],
-  ["/admin/campaigns", "Campaigns"],
-  ["/admin/events", "Events"],
-  ["/admin/reports", "Reports"],
-  ["/admin/users", "Users"],
-] as const;
+  { href: "/admin", label: "Dashboard" },
+  { href: "/admin/donations", label: "Donations" },
+  { href: "/admin/expenses", label: "Expenses" },
+  { href: "/admin/donors", label: "Donors" },
+  { href: "/admin/campaigns", label: "Campaigns" },
+  { href: "/admin/events", label: "Events" },
+  { href: "/admin/reports", label: "Reports", permission: "report:export" as const },
+  { href: "/admin/users", label: "Users", permission: "user:manage_operational" as const },
+];
 
 export function AdminTopBar({ title }: { title: string }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [role, setRole] = useState<AppRole | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/donor/auth/session")
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.role) setRole(d.role as AppRole);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (!("permission" in item) || !item.permission) return true;
+    return hasPermission(role, item.permission);
+  });
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -52,8 +74,10 @@ export function AdminTopBar({ title }: { title: string }) {
             className="h-10 w-10 shrink-0 object-contain"
           />
           <div className="min-w-0">
-            <p className="font-bold tracking-wide text-[#7F1D1D] text-xs sm:text-sm leading-tight truncate">
-              SANATAN HINDU SOCIETY OF SOUTHERN ALBERTA
+            <p className="font-bold tracking-wide text-[#7F1D1D] text-xs sm:text-sm leading-tight whitespace-nowrap">
+              <span className="sm:hidden">SHSSA</span>
+              <span className="hidden sm:inline xl:hidden">Sanatan Hindu Society</span>
+              <span className="hidden xl:inline">SHSSA Management Portal</span>
             </p>
             <p className="text-[11px] sm:text-xs text-stone-500 truncate">
               {title}
@@ -62,8 +86,8 @@ export function AdminTopBar({ title }: { title: string }) {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden lg:flex items-center gap-1.5 text-sm shrink-0">
-          {NAV_ITEMS.map(([href, label]) => (
+        <nav className="hidden xl:flex items-center gap-1.5 text-sm shrink-0">
+          {visibleNavItems.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -93,15 +117,15 @@ export function AdminTopBar({ title }: { title: string }) {
           onClick={() => setMobileOpen((p) => !p)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close admin menu" : "Open admin menu"}
-          className="lg:hidden rounded-lg p-2 text-stone-700 hover:bg-amber-50 shrink-0"
+          className="xl:hidden rounded-lg p-2 text-stone-700 hover:bg-amber-50 shrink-0"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {mobileOpen && (
-        <nav className="lg:hidden border-t border-amber-100 bg-white px-4 py-3 space-y-1 text-sm">
-          {NAV_ITEMS.map(([href, label]) => (
+        <nav className="xl:hidden border-t border-amber-100 bg-white px-4 py-3 space-y-1 text-sm">
+          {visibleNavItems.map(({ href, label }) => (
             <Link
               key={href}
               href={href}

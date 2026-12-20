@@ -581,6 +581,67 @@ async function runBackendRegression() {
   });
   record("Receipt-Email", "Cancelled receipt cannot be emailed", emailCancelled.status === 400);
 
+  const cancelledAdminPdf = await api(`/api/admin/receipts/${receiptId}/pdf`, { cookie: admin.cookie });
+  record("Receipt-PDF", "Cancelled receipt PDF blocked for admin (409)", cancelledAdminPdf.status === 409);
+
+  const cancelledDonorPdf = await api(`/api/donor/receipts/${receiptId}/pdf`, { cookie: donor1.cookie });
+  record("Receipt-PDF", "Cancelled receipt PDF blocked for donor (409)", cancelledDonorPdf.status === 409);
+
+  // DEF-NB-002: Direct donation reversal by Admin must auto-cancel issued receipt + write audit trail
+  const revCashDn = await api("/api/admin/donations", {
+    method: "POST",
+    cookie: manager.cookie,
+    body: {
+      donor_id: donor1.donorId,
+      campaign_id: null,
+      amount: "65.00",
+      advantage_amount: "0.00",
+      donation_date: new Date().toISOString().slice(0, 10),
+      payment_method: "cash",
+      is_anonymous: false,
+    },
+  });
+  const revDnId = revCashDn.json?.donation?.id;
+  const revRec = revDnId
+    ? await api("/api/admin/receipts", {
+        method: "POST",
+        cookie: manager.cookie,
+        body: { donation_id: revDnId },
+      })
+    : { status: 0, json: null };
+  const revRecId = revRec.json?.receipt?.id;
+  const revRes = revDnId
+    ? await api(`/api/admin/donations/${revDnId}`, {
+        method: "PATCH",
+        cookie: admin.cookie,
+        body: { payment_status: "reversed", reason: "QA DEF-NB-002 cheque bounced" },
+      })
+    : { status: 0, json: null };
+  const revAudit = revDnId
+    ? await api(`/api/admin/donations/${revDnId}/audit`, { cookie: auditor.cookie })
+    : { json: null };
+  const hasAutoCancelAudit = (revAudit.json?.logs ?? []).some(
+    (l) => l.action === "receipt.cancelled_on_donation_reversal"
+  );
+  const revPdfBlocked = revRecId
+    ? (await api(`/api/admin/receipts/${revRecId}/pdf`, { cookie: admin.cookie })).status === 409
+    : false;
+  const revDonorPdfBlocked = revRecId
+    ? (await api(`/api/donor/receipts/${revRecId}/pdf`, { cookie: donor1.cookie })).status === 409
+    : false;
+  record(
+    "Receipt-AutoCancel",
+    "Direct reversal auto-cancels issued receipt with audit log and blocks admin/donor PDF (409)",
+    Boolean(revDnId) &&
+      Boolean(revRecId) &&
+      revRes.status === 200 &&
+      (revRes.json?.cancelled_receipt_numbers?.length ?? 0) === 1 &&
+      hasAutoCancelAudit &&
+      revPdfBlocked &&
+      revDonorPdfBlocked,
+    `dn=${revCashDn.status}, rec=${revRec.status}, rev=${revRes.status}, audit=${hasAutoCancelAudit}, pdfAdminBlocked=${revPdfBlocked}, pdfDonorBlocked=${revDonorPdfBlocked}`
+  );
+
   // Expenses & Auditor notification guard
   const mgrExp = await api("/api/admin/expenses", {
     method: "POST",
@@ -809,6 +870,14 @@ async function runBackendRegression() {
   record("RBAC-CampaignMgr", "Campaign Manager blocked from creating donor (403)", cmCreateDonor.status === 403);
   const cmUsers = await api("/api/admin/users", { cookie: campaignManager.cookie });
   record("RBAC-CampaignMgr", "Campaign Manager blocked from /api/admin/users (403)", cmUsers.status === 403);
+  const cmReports = await api("/api/admin/reports/export?type=donation_register&format=json&preview=true", {
+    cookie: campaignManager.cookie,
+  });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from /api/admin/reports/export (403)", cmReports.status === 403);
+  const cmAudit = await api(`/api/admin/donations/${cashDnId}/audit`, { cookie: campaignManager.cookie });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from donation /audit (403)", cmAudit.status === 403);
+  const cmPdf = await api(`/api/admin/receipts/${receiptId}/pdf`, { cookie: campaignManager.cookie });
+  record("RBAC-CampaignMgr", "Campaign Manager blocked from receipt PDF download (403)", cmPdf.status === 403);
   const cmSigWrite = await fetch(`${BASE_URL}/api/admin/receipt-settings`, {
     method: "POST",
     headers: { Cookie: campaignManager.cookie },

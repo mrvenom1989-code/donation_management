@@ -130,7 +130,7 @@ export default function AdminEventsPage() {
       return;
     }
 
-    setMessage(`Event "${json.event.title}" published (photos stored on Google Drive).`);
+    setMessage(`Event "${json.event.title}" published (photos stored securely).`);
     setTitle("");
     setSlug("");
     setSlugEdited(false);
@@ -186,7 +186,7 @@ export default function AdminEventsPage() {
   }
 
   async function handleRemovePhoto(ev: AdminEvent, url: string) {
-    if (!window.confirm("Remove this photo from the event and Google Drive?")) {
+    if (!window.confirm("Remove this photo from the event?")) {
       return;
     }
     const res = await fetch(`/api/admin/events/${ev.id}`, {
@@ -248,7 +248,7 @@ export default function AdminEventsPage() {
             </h1>
             <p className="text-sm text-stone-600">
               {canManageEvents
-                ? "Upload photos (stored in Google Drive), edit details, organize albums, or remove events/photos."
+                ? "Upload photos (stored in Supabase Storage), edit details, organize albums, or remove events/photos."
                 : "Read-only view of past community events."}
             </p>
           </div>
@@ -394,7 +394,7 @@ export default function AdminEventsPage() {
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-              Event Photos (JPEG, PNG, WebP — stored on Google Drive)
+              Event Photos (JPEG, PNG, WebP — Supabase Storage)
             </label>
             <div className="flex flex-wrap items-center gap-2.5">
               <label className="inline-flex cursor-pointer items-center rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#8B0000] shadow-sm hover:bg-amber-50 transition-colors">

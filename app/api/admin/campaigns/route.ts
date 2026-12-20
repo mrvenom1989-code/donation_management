@@ -31,7 +31,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeDeleted =
     searchParams.get("includeDeleted") === "true" &&
-    hasPermission(auth.actor.role, "audit:read");
+    (hasPermission(auth.actor.role, "audit:read") ||
+      hasPermission(auth.actor.role, "campaign:manage"));
 
   let dbQuery = auth.supabase
     .from("campaigns")

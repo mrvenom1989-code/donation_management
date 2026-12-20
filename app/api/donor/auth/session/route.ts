@@ -26,5 +26,6 @@ export async function GET() {
   return NextResponse.json({
     signedIn: true,
     isDonor: prof?.role === "donor",
+    role: prof?.role ?? null,
   });
 }

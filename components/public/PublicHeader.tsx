@@ -63,8 +63,9 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
             className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 object-contain"
           />
           <div className="min-w-0">
-            <p className="font-bold tracking-wide text-[#7F1D1D] text-xs sm:text-sm md:text-base leading-tight truncate">
-              {institutionName}
+            <p className="font-bold tracking-wide text-[#7F1D1D] text-xs sm:text-sm md:text-base leading-tight">
+              <span className="sm:hidden">SHSSA</span>
+              <span className="hidden sm:inline truncate block">{institutionName}</span>
             </p>
             <p className="text-[11px] sm:text-xs text-stone-500 truncate">
               Donation &amp; Financial Transparency Portal

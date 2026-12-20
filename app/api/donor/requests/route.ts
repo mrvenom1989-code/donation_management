@@ -89,6 +89,14 @@ export async function POST(request: Request) {
 
   await admin.from("notifications").insert([
     {
+      recipient_role: "super_admin",
+      event_type: "donation_request_submitted",
+      title: `New Donation Request from ${donorName}`,
+      message: `Amount: $${parsed.data.requested_amount}`,
+      entity_type: "donation_request",
+      entity_id: created.id,
+    },
+    {
       recipient_role: "donation_manager",
       event_type: "donation_request_submitted",
       title: `New Donation Request from ${donorName}`,

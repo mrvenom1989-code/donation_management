@@ -367,7 +367,9 @@ export async function GET(request: Request) {
     if (endDate) rq = rq.lte("issue_date", endDate);
     const { data } = await rq;
     let issuedTotalCents = 0;
+    let activeIssuedCount = 0;
     let cancelledCount = 0;
+    let pendingCancelCount = 0;
     const mapped = (data ?? [])
       .filter((r) => {
         const dn = Array.isArray(r.donations) ? r.donations[0] : r.donations;
@@ -395,10 +397,15 @@ export async function GET(request: Request) {
             ? dn.campaigns[0]
             : dn.campaigns
           : null;
-        if (r.status === "issued" && dn?.amount != null) {
+        const isReversedWithActiveReceipt =
+          r.status === "issued" && dn?.payment_status === "reversed";
+        if (r.status === "issued" && !isReversedWithActiveReceipt && dn?.amount != null) {
           issuedTotalCents += parseAmountToCents(String(dn.amount));
+          activeIssuedCount += 1;
         } else if (r.status === "cancelled") {
           cancelledCount += 1;
+        } else if (isReversedWithActiveReceipt) {
+          pendingCancelCount += 1;
         }
         return {
           receipt_number: String(r.receipt_number),
@@ -408,20 +415,33 @@ export async function GET(request: Request) {
           donor_name: donor?.full_name ?? "",
           campaign: camp?.name ?? "General Donation",
           amount: dn?.amount ?? "",
-          cancellation_reason: r.cancellation_reason ?? "",
+          cancellation_reason:
+            r.cancellation_reason ??
+            (isReversedWithActiveReceipt
+              ? "Donation reversed — cancellation required"
+              : ""),
         };
       });
     rows = mapped;
+    const excludedNotes: string[] = [];
+    if (cancelledCount > 0) {
+      excludedNotes.push(`${cancelledCount} cancelled`);
+    }
+    if (pendingCancelCount > 0) {
+      excludedNotes.push(`${pendingCancelCount} reversed pending cancellation`);
+    }
     totalsRow = {
       receipt_number: "TOTAL",
       issue_date: "",
-      status: `${rows.length - cancelledCount} issued`,
+      status: `${activeIssuedCount} issued`,
       donor_code: "",
       donor_name: `${rows.length} receipt(s)`,
       campaign: "",
       amount: (issuedTotalCents / 100).toFixed(2),
       cancellation_reason:
-        cancelledCount > 0 ? `${cancelledCount} cancelled (excluded from total)` : "",
+        excludedNotes.length > 0
+          ? `${excludedNotes.join(", ")} (excluded from total)`
+          : "",
     };
     summary = {
       recordCount: rows.length,
@@ -1180,7 +1200,9 @@ export async function GET(request: Request) {
             rows,
             "campaign",
             "amount",
-            (r) => r.status === "issued"
+            (r) =>
+              r.status === "issued" &&
+              !String(r.cancellation_reason ?? "").startsWith("Donation reversed")
           ),
         },
         {

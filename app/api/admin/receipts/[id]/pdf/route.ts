@@ -10,7 +10,7 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAuthenticatedPermission("donation:read_all");
+  const auth = await requireAuthenticatedPermission("receipt:download_pdf");
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -33,6 +33,16 @@ export async function GET(
   const ctx = await loadReceiptContext(auth.supabase, id);
   if (!ctx) {
     return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
+  }
+
+  if (ctx.receiptStatus === "cancelled" || ctx.paymentStatus === "reversed") {
+    return NextResponse.json(
+      {
+        error:
+          "This receipt is cancelled or its donation has been reversed and can no longer be downloaded.",
+      },
+      { status: 409 }
+    );
   }
 
   if (isDuplicate) {

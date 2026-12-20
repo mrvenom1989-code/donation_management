@@ -41,6 +41,55 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 14 — 2026-12-20 (QA Defect Register Fixes: `DEF-NB-002` through `DEF-NB-014` & Receipt Reissue)
+
+### Completed Work
+- **`DEF-NB-002` (High — Receipt Auto-Cancel & Guards)**:
+  - `app/api/admin/donations/[id]/route.ts`: Reversing a donation (Admin / Super Admin only) now automatically cancels any active `status = "issued"` receipt(s), preserves receipt numbers, sets `cancelled_by` / `cancelled_at` / `cancellation_reason`, writes a distinct `receipt.cancelled_on_donation_reversal` audit entry alongside `donation.status_reversed`, and returns `cancelled_receipt_numbers`.
+  - `app/api/admin/receipts/[id]/pdf/route.ts` & `app/api/donor/receipts/[id]/pdf/route.ts`: Block PDF/duplicate downloads with `409 Conflict` when receipt is `cancelled` or donation is `reversed`.
+  - `app/api/admin/receipts/[id]/email/route.ts` & `app/api/admin/receipts/route.ts`: Block emailing reversed/cancelled receipts and block issuing/reissuing receipts on reversed/failed donations.
+  - `app/api/admin/reports/export/route.ts`: Excluded reversed-pending-cancellation receipts from `Issued Receipts Total`, `issued` count, and the `Issued Receipts by Campaign ($)` chart.
+  - `app/admin/donations/page.tsx` & `components/donor/DonorPortalClient.tsx`: Hid active PDF/duplicate/donor receipt links on reversed donations, fixed receipt reissue by removing `!cancelledRec` (now shows **`Reissue Receipt`** on valid donations with a cancelled prior receipt), and updated Donation Manager's receipt cancel button label to **`Request Cancel`**.
+- **`DEF-NB-011` (High — Campaign Manager Option B Balanced Read-Only)**:
+  - `lib/permissions/rbac.ts`: Added `"receipt:download_pdf"` (granted to `super_admin`, `administrator`, `donation_manager`, `auditor` — **not** `campaign_manager`); removed `"audit:read"` and `"report:export"` from `campaign_manager`.
+  - `supabase/migrations/0018_campaign_manager_option_b_rls.sql` (**applied & verified on both `us-east-2` test DB and `ca-central-1` `shssa-donations-prod`**): Removed `'campaign_manager'` from `is_audit_reader()` and deleted-record SELECT branches while keeping `get_donation_summary()` working for read-only Donations KPIs.
+  - Preserved `?includeDeleted=true` for `"campaign:manage"` in `app/api/admin/campaigns/route.ts`; hid Audit Trail fetches/panels, PDF links, and `Show archived` donor/expense toggles for `campaign_manager`.
+- **Medium & Low Defects (`DEF-NB-004`, `005`, `006`, `007`, `008`, `010`, `012`, `013`, `014`)**:
+  - `DEF-NB-004` & `014`: Replaced editable `/donor` forms with a clean access-required notice when signed in as Staff, and removed duplicate `Sign Out` button from Welcome card (`components/donor/DonorPortalClient.tsx`).
+  - `DEF-NB-005`: Added `recipient_role: "super_admin"` notification insert in `app/api/donor/requests/route.ts`.
+  - `DEF-NB-006`: Aligned `/privacy` Section 1 wording with required receipt postal address.
+  - `DEF-NB-012`: Sanitized `assertPermission()` error messages so internal permission keys are never leaked; added `role` to `/api/donor/auth/session`; filtered unauthorized `AdminTopBar` links and `/admin` Server Component dashboard cards by role.
+  - `DEF-NB-013` & Expense Register layout: Switched Donations/Expenses currency formatting to `formatCadFromCents()`, shortened Donations search placeholder, and redesigned Expense Register (`app/admin/expenses/page.tsx`) into the 5-column responsive layout matching Donations.
+  - `DEF-NB-007`, `008`, `010`, `014`: Added `<main>` landmarks on `/admin/events/[id]`, `/login`, `/register`; added responsive `SHSSA` wordmarks and `xl` nav breakpoint in `AdminTopBar` / `PublicHeader`; created branded `app/not-found.tsx`; replaced stale `"Google Drive"` copy on `/admin/events` with `"Supabase Storage"`; added `tickFormatter` + bottom margin in `ReportChartCard.tsx`.
+- **Verification**:
+  - `typecheck`: 0 errors | `lint`: 0 errors, 0 warnings | Vitest: **9/9 files (38/38 tests)** passed | `next build`: succeeded (33s) | Full Regression Suite (production build, `us-east-2` test DB): **106/106 passed, 0 failed**.
+  - Migration `0018` verified live on both `us-east-2` (`CM audit_logs: 0 rows`, `donations: 3 rows`, `get_donation_summary` OK) and `ca-central-1` (`is_audit_reader` excludes `campaign_manager`, `summary_allows_cm: true`).
+
+## Session 13 — 2026-12-19 (Production Supabase Project Provisioned in `ca-central-1`)
+
+### Completed Work
+- Provisioned clean production Supabase project **`shssa-donations-prod`** via Supabase CLI in **`ca-central-1` (Canada Central / Montreal)** to co-locate with Vercel **`yul1` (Montreal)**:
+  - **Project Ref:** `ojheqzuzcxdpdrkmsvey` | **API URL:** `https://ojheqzuzcxdpdrkmsvey.supabase.co` | **Status:** `ACTIVE_HEALTHY`
+  - **Organization:** `sanatanhindulethbridge` (`dpadufashqguwrmwkhso`) — 2 of 2 Free Tier active slots currently in use alongside test project `mavjckvolxbcxebrlnzv` (`us-east-2`).
+- Pushed all 17 migrations (`0001_foundation_schema.sql` → `0017_performance_indexes_and_rpc.sql`) cleanly via `npx.cmd supabase db push --remote=ojheqzuzcxdpdrkmsvey --yes` (17/17 succeeded on first run).
+- Verified clean database state read-only (`supabase db query --read-only`):
+  - Storage buckets present: `donation-attachments` (`public: false`), `event-photos` (`public: true`), `receipt-signatures` (`public: false`).
+  - Fresh sequences: `receipt_number_seq = 1001`, `donor_code_seq = 1`, `expense_code_seq = 1`.
+  - All data tables empty (`donors`, `donations`, `receipts`, `campaigns`, `events`, `expenses` = `0` rows).
+  - RPC security verified: `anon` denied (`false`), `authenticated` allowed (`true`) on `public.get_donation_summary()`.
+- Removed temporary generated Postgres password immediately after verification (app uses API keys, not DB password; user can set a known DB password anytime in **Dashboard → Project Settings → Database**).
+- Left existing `us-east-2` test project, Vercel env vars, local `.env.local`, staff profiles, and `receipt_settings` completely untouched.
+
+### Pending Prod Cutover Checklist (Do When Ready to Go Live)
+1. **Set a memorable DB password** (optional, for `pg_dump`/backups): Dashboard (`ojheqzuzcxdpdrkmsvey`) → **Project Settings → Database → Reset Database Password**.
+2. **Configure Auth URLs** on `ojheqzuzcxdpdrkmsvey` → **Authentication → URL Configuration**:
+   - Site URL: `https://www.sanatanlethbridge.com`
+   - Redirect URLs: `https://www.sanatanlethbridge.com/auth/callback`, `https://sanatanlethbridge.com/auth/callback`, `http://localhost:3000/auth/callback`
+3. **Bootstrap First Super Admin**: Add user in **Authentication → Users** (auto-confirm email), then insert/update `public.profiles` with `role = 'super_admin'` and `is_active = true`.
+4. **Signatures & Staff**: Either download President/Treasurer PNGs from old `us-east-2` project (**Storage → `receipt-signatures`**) and re-upload in `/admin/donations` → **Signatory Settings**, or auto-copy them + `receipt_settings` row. Then create real staff accounts in `/admin/users`.
+5. **Switch Vercel Env Vars & Redeploy**: Replace only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel (Production) with `ojheqzuzcxdpdrkmsvey` keys and trigger a **Redeploy**. (Keep all `GMAIL_*`, `GOOGLE_*`, and `NEXT_PUBLIC_INSTITUTION_*` vars unchanged.)
+6. **Verify Live (Read-Only)**: Do **not** run `scripts/regression-suite.mjs` against production (it creates QA records). Verify `/api/health`, `/`, `/events`, `/login`, and `/admin` clean `$0.00` KPIs, then pause old `us-east-2` test project (`mavjckvolxbcxebrlnzv`) once satisfied.
+
 ## Session 12 — 2026-12-19 (Enhancements, Reporting Revamp, Campaign Manager Role, QA Fixes & Performance Optimization)
 
 ### Completed Work

@@ -44,9 +44,9 @@ export async function POST(
   if (!ctx) {
     return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
   }
-  if (ctx.receiptStatus === "cancelled") {
+  if (ctx.receiptStatus === "cancelled" || ctx.paymentStatus === "reversed") {
     return NextResponse.json(
-      { error: "Cancelled receipts cannot be emailed." },
+      { error: "Cancelled or reversed donation receipts cannot be emailed." },
       { status: 400 }
     );
   }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
 import { EXPENSE_CATEGORIES } from "@/modules/expenses/rules";
 import { formatDateTimeMountain } from "@/lib/utilities/datetime";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
 import type { AppRole, PaymentMethod } from "@/types/domain";
 
 interface Campaign {
@@ -175,8 +176,7 @@ export default function AdminExpensesPage() {
 
   const isAdmin = role === "super_admin" || role === "administrator";
   const canOperate = isAdmin || role === "donation_manager";
-  const canViewDeleted =
-    isAdmin || role === "auditor" || role === "campaign_manager";
+  const canViewDeleted = isAdmin || role === "auditor";
 
   async function loadAttachments(expenseId: string) {
     setAttachFile(null);
@@ -629,95 +629,101 @@ export default function AdminExpensesPage() {
           ) : filteredExpenses.length === 0 ? (
             <p className="text-sm text-stone-500">No expenses found.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-stone-200 text-sm">
+            <div className="overflow-x-auto min-w-0">
+              <table className="w-full divide-y divide-stone-200 text-sm">
                 <thead className="bg-amber-50/70 text-left text-xs font-semibold uppercase text-stone-600">
                   <tr>
-                    <th className="px-3 py-2.5">Code</th>
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Category</th>
-                    <th className="px-3 py-2.5">Purpose / Vendor</th>
-                    <th className="px-3 py-2.5">Campaign / Fund</th>
-                    <th className="px-3 py-2.5 text-right">Amount</th>
-                    <th className="px-3 py-2.5">Created / Updated (MT)</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    <th className="pl-3 pr-2 py-2.5">Code / Date</th>
+                    <th className="px-2 py-2.5">Purpose / Category</th>
+                    <th className="px-2 py-2.5 text-right">Amount / Fund</th>
+                    <th className="px-2 py-2.5 hidden xl:table-cell">Created / Updated (MT)</th>
+                    <th className="pl-2 pr-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {filteredExpenses.map((exp) => (
                     <tr
                       key={exp.id}
-                      className={exp.is_deleted ? "bg-stone-50 opacity-70" : ""}
+                      className={`align-top hover:bg-amber-50/20 ${
+                        exp.is_deleted ? "bg-stone-50 opacity-70" : ""
+                      }`}
                     >
-                      <td className="px-3 py-2.5 whitespace-nowrap font-mono text-xs font-bold text-[#8B0000]">
-                        {exp.expense_code}
-                        {exp.is_deleted && (
-                          <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 font-sans text-[10px] text-red-700">
-                            Archived
-                          </span>
-                        )}
+                      <td className="pl-3 pr-2 py-2.5 whitespace-nowrap text-xs">
+                        <div className="font-mono font-bold text-[#8B0000]">
+                          {exp.expense_code}
+                          {exp.is_deleted && (
+                            <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 font-sans text-[10px] text-red-700">
+                              Archived
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-stone-500 mt-0.5">
+                          {exp.expense_date}
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-xs text-stone-600">
-                        {exp.expense_date}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-stone-800">
-                        {exp.category}
-                      </td>
-                      <td className="px-3 py-2.5 text-xs text-stone-700 max-w-xs">
+                      <td className="px-2 py-2.5 min-w-0 max-w-[240px]">
                         <div className="font-medium text-stone-900 truncate">
                           {exp.purpose}
                         </div>
-                        {exp.vendor_name && (
-                          <div className="text-[11px] text-stone-500 truncate">
-                            Vendor: {exp.vendor_name}
-                          </div>
-                        )}
+                        <div className="text-xs text-stone-500 truncate mt-0.5">
+                          {exp.category}
+                          {exp.vendor_name ? ` · ${exp.vendor_name}` : ""}
+                        </div>
+                        <div className="xl:hidden text-[10px] text-stone-400 mt-0.5">
+                          U: {formatDateTimeMountain(exp.updated_at)}
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-stone-600">
-                        {exp.campaigns?.name ?? "General / Unassigned"}
+                      <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                        <div className="font-semibold text-stone-900">
+                          {formatCadFromCents(parseAmountToCents(String(exp.amount)))}
+                        </div>
+                        <div className="mt-1 flex justify-end">
+                          <span className="inline-block max-w-[160px] truncate rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                            {exp.campaigns?.name ?? "General"}
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
-                        ${exp.amount}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-[11px] text-stone-500">
+                      <td className="px-2 py-2.5 hidden xl:table-cell whitespace-nowrap text-[11px] text-stone-500">
                         <div>C: {formatDateTimeMountain(exp.created_at)}</div>
                         <div>U: {formatDateTimeMountain(exp.updated_at)}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openViewModal(exp)}
-                          className="rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                        >
-                          View
-                        </button>
-                        {canOperate && !exp.is_deleted && (
+                      <td className="pl-2 pr-3 py-2.5">
+                        <div className="flex flex-wrap justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => openEditModal(exp)}
-                            className="rounded border border-amber-300 px-2 py-1 text-xs font-medium text-[#8B0000] hover:bg-amber-50"
+                            onClick={() => openViewModal(exp)}
+                            className="rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
                           >
-                            Edit
+                            View
                           </button>
-                        )}
-                        {isAdmin && !exp.is_deleted && (
-                          <button
-                            type="button"
-                            onClick={() => void handleSoftDelete(exp)}
-                            className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
-                          >
-                            Archive
-                          </button>
-                        )}
-                        {isAdmin && exp.is_deleted && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRestore(exp)}
-                            className="rounded border border-emerald-300 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
-                          >
-                            Restore
-                          </button>
-                        )}
+                          {canOperate && !exp.is_deleted && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(exp)}
+                              className="rounded border border-amber-300 px-2 py-1 text-xs font-medium text-[#8B0000] hover:bg-amber-50"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          {isAdmin && !exp.is_deleted && (
+                            <button
+                              type="button"
+                              onClick={() => void handleSoftDelete(exp)}
+                              className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                            >
+                              Archive
+                            </button>
+                          )}
+                          {isAdmin && exp.is_deleted && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRestore(exp)}
+                              className="rounded border border-emerald-300 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+                            >
+                              Restore
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

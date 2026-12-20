@@ -1,7 +1,25 @@
 import Link from "next/link";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import { hasPermission } from "@/lib/permissions/rbac";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { AppRole } from "@/types/domain";
 
-export default function AdminPortalPage() {
+export default async function AdminPortalPage() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let role: AppRole | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    role = (profile?.role as AppRole) ?? null;
+  }
+  const canExportReports = hasPermission(role, "report:export");
+  const canManageUsers = hasPermission(role, "user:manage_operational");
   return (
     <div className="min-h-screen bg-white">
       <AdminTopBar title="Management & Audit Portal" />
@@ -102,6 +120,7 @@ export default function AdminPortalPage() {
             </span>
           </Link>
 
+          {canExportReports && (
           <Link
             href="/admin/reports"
             className="rounded-xl border border-amber-200/80 border-t-2 border-t-[#1E3A8A] bg-white p-6 shadow-sm hover:shadow-md transition-shadow block"
@@ -117,6 +136,7 @@ export default function AdminPortalPage() {
               Open Export Centre &rarr;
             </span>
           </Link>
+          )}
 
           <Link
             href="/admin/notifications"
@@ -134,6 +154,7 @@ export default function AdminPortalPage() {
             </span>
           </Link>
 
+          {canManageUsers && (
           <Link
             href="/admin/users"
             className="rounded-xl border border-amber-200/80 border-t-2 border-t-[#7F1D1D] bg-white p-6 shadow-sm hover:shadow-md transition-shadow block"
@@ -143,12 +164,14 @@ export default function AdminPortalPage() {
             </h2>
             <p className="mt-1.5 text-sm text-stone-600">
               Create and manage logins for Administrators, Donation Managers,
-              Auditors, and Donors (Super Admin accounts managed by Super Admin).
+              Campaign Managers, Auditors, and Donors (Super Admin accounts
+              managed by Super Admin).
             </p>
             <span className="mt-4 inline-block text-xs font-semibold text-[#7F1D1D]">
               Manage Users &rarr;
             </span>
           </Link>
+          )}
         </div>
       </main>
     </div>

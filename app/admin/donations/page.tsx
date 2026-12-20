@@ -306,8 +306,7 @@ export default function AdminDonationsAndReceiptsPage() {
     if (
       role === "super_admin" ||
       role === "administrator" ||
-      role === "auditor" ||
-      role === "campaign_manager"
+      role === "auditor"
     ) {
       setLoadingAudit(true);
       fetch(`/api/admin/donations/${dn.id}/audit`)
@@ -331,8 +330,7 @@ export default function AdminDonationsAndReceiptsPage() {
     if (
       role === "super_admin" ||
       role === "administrator" ||
-      role === "auditor" ||
-      role === "campaign_manager"
+      role === "auditor"
     ) {
       setLoadingAudit(true);
       fetch(`/api/admin/donations/${dn.id}/audit`)
@@ -473,7 +471,14 @@ export default function AdminDonationsAndReceiptsPage() {
       setError(json.error || "Failed to update payment status.");
       return;
     }
-    setMessage(`Donation marked as ${nextStatus}.`);
+    const cancelledNums: number[] = Array.isArray(json.cancelled_receipt_numbers)
+      ? json.cancelled_receipt_numbers
+      : [];
+    setMessage(
+      cancelledNums.length > 0
+        ? `Donation marked as ${nextStatus}. Official Receipt ${cancelledNums.join(", ")} auto-cancelled with audit trail.`
+        : `Donation marked as ${nextStatus}.`
+    );
     await loadData();
   }
 
@@ -759,6 +764,7 @@ export default function AdminDonationsAndReceiptsPage() {
 
   const isAdmin = role === "super_admin" || role === "administrator";
   const canOperate = isAdmin || role === "donation_manager";
+  const canDownloadPdf = canOperate || role === "auditor";
   const isEditingProtected = Boolean(
     editingDonation &&
       (editingDonation.payment_status === "verified" ||
@@ -1166,7 +1172,7 @@ export default function AdminDonationsAndReceiptsPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search receipt # or donor name..."
+              placeholder="Receipt # or donor..."
               aria-label="Search by receipt number or donor name"
               className="rounded-lg border border-stone-300 px-2.5 py-2"
             />
@@ -1293,7 +1299,7 @@ export default function AdminDonationsAndReceiptsPage() {
                         </td>
                         <td className="px-2 py-2.5 text-right whitespace-nowrap">
                           <div className="font-semibold text-stone-900">
-                            ${dn.amount}
+                            {formatCadFromCents(parseAmountToCents(String(dn.amount)))}
                           </div>
                           <div className="mt-1 flex flex-wrap justify-end gap-1">
                             <span
@@ -1341,12 +1347,14 @@ export default function AdminDonationsAndReceiptsPage() {
                             )}
                             {issuedRec && (
                               <>
-                                <a
-                                  href={`/api/admin/receipts/${issuedRec.id}/pdf`}
-                                  className="inline-block rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-                                >
-                                  PDF
-                                </a>
+                                {canDownloadPdf && dn.payment_status !== "reversed" && (
+                                  <a
+                                    href={`/api/admin/receipts/${issuedRec.id}/pdf`}
+                                    className="inline-block rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                                  >
+                                    PDF
+                                  </a>
+                                )}
                                 {canOperate && (
                                   <>
                                     {dn.payment_status !== "reversed" && (
@@ -1373,16 +1381,20 @@ export default function AdminDonationsAndReceiptsPage() {
                                         setReverseChoice("");
                                         setReversalReason("");
                                       }}
+                                      title={
+                                        isAdmin
+                                          ? "Directly cancel this official receipt"
+                                          : "Submit a receipt cancellation request for Admin/Super Admin approval"
+                                      }
                                       className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
                                     >
-                                      Cancel
+                                      {isAdmin ? "Cancel" : "Request Cancel"}
                                     </button>
                                   </>
                                 )}
                               </>
                             )}
                             {!issuedRec &&
-                              !cancelledRec &&
                               canOperate &&
                               dn.payment_status !== "reversed" &&
                               dn.payment_status !== "failed" &&
@@ -1392,7 +1404,7 @@ export default function AdminDonationsAndReceiptsPage() {
                                   onClick={() => void handleIssueReceipt(dn.id)}
                                   className="rounded bg-[#8B0000] px-2 py-1 text-xs font-semibold text-white hover:bg-[#6B0000]"
                                 >
-                                  Issue Receipt
+                                  {cancelledRec ? "Reissue Receipt" : "Issue Receipt"}
                                 </button>
                               ) : (
                                 <span
@@ -1809,27 +1821,35 @@ export default function AdminDonationsAndReceiptsPage() {
                   (r) => r.status === "issued"
                 );
                 if (!modalIssuedReceipt) return null;
+                const isModalReversed = editingDonation?.payment_status === "reversed";
                 return (
                   <div className="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-bold text-[#8B0000]">
                       Official Receipt {modalIssuedReceipt.receipt_number}
+                      {isModalReversed ? " (Reversed — Void)" : ""}
                     </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={`/api/admin/receipts/${modalIssuedReceipt.id}/pdf`}
-                        className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                      >
-                        Download PDF
-                      </a>
-                      {canOperate && (
+                    {isModalReversed ? (
+                      <span className="text-[11px] font-semibold text-red-700">
+                        Downloads disabled for reversed donation
+                      </span>
+                    ) : canDownloadPdf ? (
+                      <div className="flex flex-wrap items-center gap-2">
                         <a
-                          href={`/api/admin/receipts/${modalIssuedReceipt.id}/pdf?duplicate=true`}
-                          className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-50"
+                          href={`/api/admin/receipts/${modalIssuedReceipt.id}/pdf`}
+                          className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
                         >
-                          Download Duplicate Copy
+                          Download PDF
                         </a>
-                      )}
-                    </div>
+                        {canOperate && (
+                          <a
+                            href={`/api/admin/receipts/${modalIssuedReceipt.id}/pdf?duplicate=true`}
+                            className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-50"
+                          >
+                            Download Duplicate Copy
+                          </a>
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })()}
@@ -1951,8 +1971,7 @@ export default function AdminDonationsAndReceiptsPage() {
             {editingDonation &&
               (role === "super_admin" ||
                 role === "administrator" ||
-                role === "auditor" ||
-                role === "campaign_manager") && (
+                role === "auditor") && (
               <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
                   Audit Trail

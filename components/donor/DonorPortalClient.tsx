@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Donor } from "@/types/domain";
 
 interface ActiveCampaignOption {
@@ -38,7 +38,6 @@ interface DonorDonationRow {
 }
 
 export function DonorPortalClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialCampaignSlug = searchParams.get("campaign") ?? "";
 
@@ -158,18 +157,38 @@ export function DonorPortalClient() {
     await loadPortal();
   }
 
-  async function handleSignOut() {
-    await fetch("/api/donor/auth/logout", { method: "POST" }).catch(() => {});
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    router.push("/login?mode=donor&redirectTo=/donor");
-    router.refresh();
-  }
-
   if (loading) {
     return (
       <div className="rounded-2xl border border-amber-200/80 bg-white p-8 text-sm text-stone-500">
         Loading your Donor Portal...
+      </div>
+    );
+  }
+
+  if (!donor) {
+    return (
+      <div className="rounded-2xl border border-amber-200/80 bg-white p-6 sm:p-8 shadow-sm space-y-4">
+        <h1 className="text-xl font-bold text-stone-900">
+          Donor Portal Access Required
+        </h1>
+        <p className="text-sm text-stone-600">
+          {error ||
+            "This page is for registered donor accounts. If you are currently signed in with a staff account, please sign out or switch to the Management Portal."}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/admin"
+            className="rounded-lg bg-[#EA580C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#C2410C]"
+          >
+            Go to Management Portal
+          </Link>
+          <Link
+            href="/login?mode=donor&redirectTo=/donor"
+            className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+          >
+            Donor Sign In
+          </Link>
+        </div>
       </div>
     );
   }
@@ -179,23 +198,16 @@ export function DonorPortalClient() {
       <div className="rounded-2xl border border-amber-200/80 bg-white p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-stone-900">
-            Welcome, {donor?.full_name ?? "Donor"}
+            Welcome, {donor.full_name}
           </h1>
           <p className="text-xs text-stone-500">
             Donor ID:{" "}
             <span className="font-mono font-semibold text-[#8B0000]">
-              {donor?.donor_code}
+              {donor.donor_code}
             </span>{" "}
-            &middot; {donor?.email}
+            &middot; {donor.email}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleSignOut()}
-          className="rounded-lg border border-stone-300 px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-        >
-          Sign Out
-        </button>
       </div>
 
       {error && (
@@ -358,7 +370,7 @@ export function DonorPortalClient() {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                        {issuedReceipt ? (
+                        {issuedReceipt && dn.payment_status !== "reversed" ? (
                           <a
                             href={`/api/donor/receipts/${issuedReceipt.id}/pdf`}
                             className="inline-block rounded bg-[#8B0000] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#6B0000]"
@@ -367,7 +379,7 @@ export function DonorPortalClient() {
                           </a>
                         ) : (
                           <span className="text-xs text-stone-400">
-                            Not issued
+                            {issuedReceipt ? "Voided" : "Not issued"}
                           </span>
                         )}
                       </td>

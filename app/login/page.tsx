@@ -214,7 +214,7 @@ export default function LoginPage() {
           </div>
         </div>
       </header>
-      <div className="flex-1 flex items-center justify-center px-4 py-8">
+      <main className="flex-1 flex items-center justify-center px-4 py-8">
         <Suspense
           fallback={
             <div className="w-full max-w-md rounded-2xl border border-amber-200/80 bg-white p-8 text-sm text-stone-500">
@@ -224,7 +224,7 @@ export default function LoginPage() {
         >
           <LoginForm />
         </Suspense>
-      </div>
+      </main>
     </div>
   );
 }

@@ -65,6 +65,15 @@ export async function GET(
   if (!ctx) {
     return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
   }
+  if (ctx.receiptStatus === "cancelled" || ctx.paymentStatus === "reversed") {
+    return NextResponse.json(
+      {
+        error:
+          "This receipt has been cancelled or its donation was reversed and is no longer available for download.",
+      },
+      { status: 409 }
+    );
+  }
 
   const pdfBytes = await buildReceiptPdfBytes(ctx, false);
   return new NextResponse(Buffer.from(pdfBytes), {

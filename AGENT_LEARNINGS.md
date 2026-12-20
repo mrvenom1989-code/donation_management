@@ -34,3 +34,14 @@
   - Lock down Postgres aggregate RPCs with `SECURITY INVOKER` + `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon; GRANT EXECUTE ON FUNCTION ... TO authenticated;` and keep `NUMERIC(14,2)` / `BIGINT` return types (never floats).
   - Keep Supabase hosted in North America for Lethbridge, Alberta production users; reduce roundtrip count (`?includeRef=true`, `?includeCampaigns=true`, RPC aggregation) and edge-cache public pages rather than migrating regions.
   - On Windows/PowerShell, use `createRequire(path.join(process.cwd(), "package.json"))` when running one-off ESM verification scripts outside the repo root so workspace `node_modules` resolve cleanly.
+- **Supabase CLI & Multi-Region Deployment**:
+  - `npx.cmd supabase projects create "<name>" --org-id "<org>" --region ca-central-1 --db-password "<pw>" --yes` bypasses the dashboard's broad "Americas" picker and provisions directly in **Canada Central / Montreal (`ca-central-1`)**, matching Vercel **`yul1` (Montreal)**.
+  - Hosted Supabase CLI mutations (`projects create`, `db push`, `db query`) require `--yes` in non-interactive agent mode; use `--read-only` for safe verification queries with `supabase db query`.
+  - Pass `--remote=<project-ref>` with `$env:SUPABASE_DB_PASSWORD` instead of deprecated `--db-url` for `supabase db push` / `supabase db query`.
+  - Never run `scripts/regression-suite.mjs` against the clean production database (`ojheqzuzcxdpdrkmsvey`) because it creates QA test records and advances sequences.
+- **Receipts, Reversals & Permission Boundaries**:
+  - Reversing a donation via `PATCH /api/admin/donations/[id]` (Admin / Super Admin only) must also auto-cancel any active `issued` receipt(s) with a separate `receipt.cancelled_on_donation_reversal` audit entry, and PDF/duplicate download endpoints must return `409` for `cancelled` or `reversed` receipts.
+  - `idx_receipts_one_issued_per_donation` allows one *active* (`status = 'issued'`) receipt per donation — after cancelling a receipt on a valid donation, the UI must show **`Reissue Receipt`** (never hide it behind `!cancelledRec`) so a new sequence number can be issued while preserving the cancelled receipt forever.
+  - Keep `assertPermission()` error messages generic (`"Forbidden: you do not have permission to perform this action."`) so internal permission keys are never exposed in 403 responses.
+  - `campaign_manager` uses Option B balanced read-only access: read-only Donations, Donors, Expenses + Campaign/Event management, **no** `audit:read`, `report:export`, or `receipt:download_pdf`.
+  - When updating a function like `is_audit_reader()` in RLS migrations, double-check dependent `SECURITY INVOKER` RPCs (e.g., `get_donation_summary()`) so roles with read-only KPI access continue to work.

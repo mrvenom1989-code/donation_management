@@ -3,7 +3,7 @@ import { z } from "zod";
 import { assertPermission, hasPermission } from "@/lib/permissions/rbac";
 import { revalidatePublicSite } from "@/lib/cache/revalidate-public";
 import { requireAuthenticatedPermission } from "@/lib/permissions/server-auth";
-import { parseAmountToCents } from "@/lib/utilities/money";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
 import { summarizeDonations } from "@/modules/donations/rules";
 
 const createDonationSchema = z.object({
@@ -141,7 +141,7 @@ export async function GET(request: Request) {
     const pendingTotalPaise = parseAmountToCents(String(rpcRow.pending_total ?? "0.00"));
     summary = {
       verifiedTotalPaise,
-      verifiedTotalFormatted: `$${(verifiedTotalPaise / 100).toFixed(2)}`,
+      verifiedTotalFormatted: formatCadFromCents(verifiedTotalPaise),
       verifiedCount: Number(rpcRow.verified_count ?? 0),
       pendingTotalPaise,
       pendingCount: Number(rpcRow.pending_count ?? 0),

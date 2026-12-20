@@ -29,7 +29,7 @@ export default function PrivacyPolicyPage() {
             <p>
               When you register as a donor or make a contribution to{" "}
               {institution.name}, we collect your full name, email address,
-              mobile phone number, and optional postal address in order to
+              mobile phone number, and postal address in order to
               coordinate donations, maintain accurate financial records, and
               issue official donation receipts.
             </p>

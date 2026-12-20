@@ -21,6 +21,7 @@ export type PermissionAction =
   | "expense:soft_delete"
   | "expense:restore"
   | "receipt:issue"
+  | "receipt:download_pdf"
   | "receipt:send_email"
   | "receipt:issue_duplicate"
   | "receipt:direct_cancel"
@@ -54,6 +55,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "expense:soft_delete",
     "expense:restore",
     "receipt:issue",
+    "receipt:download_pdf",
     "receipt:send_email",
     "receipt:issue_duplicate",
     "receipt:direct_cancel",
@@ -86,6 +88,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "expense:soft_delete",
     "expense:restore",
     "receipt:issue",
+    "receipt:download_pdf",
     "receipt:send_email",
     "receipt:issue_duplicate",
     "receipt:direct_cancel",
@@ -110,6 +113,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "expense:create",
     "expense:update",
     "receipt:issue",
+    "receipt:download_pdf",
     "receipt:send_email",
     "receipt:issue_duplicate",
     "receipt:request_cancellation",
@@ -121,8 +125,6 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "campaign:read_all",
     "campaign:manage",
     "expense:read_all",
-    "audit:read",
-    "report:export",
   ]),
   auditor: new Set<PermissionAction>([
     "donor:read_all",
@@ -130,6 +132,7 @@ const ROLE_PERMISSIONS: Record<AppRole, ReadonlySet<PermissionAction>> = {
     "donation_request:read_all",
     "campaign:read_all",
     "expense:read_all",
+    "receipt:download_pdf",
     "audit:read",
     "report:export",
   ]),
@@ -150,7 +153,7 @@ export function assertPermission(
 ): void {
   if (!hasPermission(role, action)) {
     throw new Error(
-      `Forbidden: role "${role ?? "anonymous"}" lacks permission "${action}".`
+      "Forbidden: you do not have permission to perform this action."
     );
   }
 }

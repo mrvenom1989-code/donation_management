@@ -149,9 +149,9 @@ export default function AdminEventAlbumsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5]">
+    <div className="min-h-screen bg-white">
       <AdminTopBar title="Event Albums" />
-      <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">
+      <main className="mx-auto max-w-5xl p-4 sm:p-6 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-stone-900">
@@ -342,7 +342,7 @@ export default function AdminEventAlbumsPage() {
             </div>
           )}
         </section>
-      </div>
+      </main>
     </div>
   );
 }

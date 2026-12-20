@@ -64,7 +64,7 @@ export async function PATCH(
   const input = parsed.data;
   const { data: existing, error: fetchError } = await auth.supabase
     .from("donations")
-    .select("*, receipts(id, status)")
+    .select("*, receipts(id, receipt_number, status)")
     .eq("id", id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -222,6 +222,60 @@ export async function PATCH(
     reason: input.edit_reason || input.reason || null,
   });
 
+  // Auto-cancel any active issued receipt(s) when a donation is reversed,
+  // preserving the original receipt number and writing a distinct audit entry.
+  const cancelledReceiptNumbers: number[] = [];
+  if (isStatusChanging && input.payment_status === "reversed" && Array.isArray(existing.receipts)) {
+    const issuedReceipts = existing.receipts.filter(
+      (r: { id: string; receipt_number: number; status: string }) => r.status === "issued"
+    );
+    const reversalReason = (input.reason || input.edit_reason || "").trim();
+    const autoCancelReason = reversalReason
+      ? `Auto-cancelled due to donation reversal: ${reversalReason}`.slice(0, 500)
+      : "Auto-cancelled due to donation reversal.";
+    const cancelledAt = new Date().toISOString();
+
+    for (const r of issuedReceipts) {
+      const { error: cancelErr } = await auth.supabase
+        .from("receipts")
+        .update({
+          status: "cancelled",
+          cancelled_by: auth.actor.userId,
+          cancelled_at: cancelledAt,
+          cancellation_reason: autoCancelReason,
+          updated_by: auth.actor.userId,
+        })
+        .eq("id", r.id)
+        .eq("status", "issued");
+
+      if (cancelErr) {
+        return NextResponse.json(
+          {
+            error: `Donation was reversed, but auto-cancelling Receipt ${r.receipt_number} failed: ${cancelErr.message}`,
+            donation: updated,
+          },
+          { status: 500 }
+        );
+      }
+
+      await auth.supabase.from("audit_logs").insert({
+        actor_id: auth.actor.userId,
+        actor_role: auth.actor.role,
+        action: "receipt.cancelled_on_donation_reversal",
+        entity_type: "receipt",
+        entity_id: r.id,
+        previous_values: { status: "issued", receipt_number: r.receipt_number },
+        new_values: { status: "cancelled", receipt_number: r.receipt_number },
+        reason: autoCancelReason,
+      });
+
+      cancelledReceiptNumbers.push(r.receipt_number);
+    }
+  }
+
   revalidatePublicSite();
-  return NextResponse.json({ donation: updated });
+  return NextResponse.json({
+    donation: updated,
+    cancelled_receipt_numbers: cancelledReceiptNumbers,
+  });
 }

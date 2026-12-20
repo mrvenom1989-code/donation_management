@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 
   const { data: donationRow, error: donationLookupErr } = await auth.supabase
     .from("donations")
-    .select("id, amount, is_deleted")
+    .select("id, amount, payment_status, is_deleted")
     .eq("id", parsed.data.donation_id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -77,6 +77,15 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Donation not found." },
       { status: 404 }
+    );
+  }
+  if (
+    donationRow.payment_status === "reversed" ||
+    donationRow.payment_status === "failed"
+  ) {
+    return NextResponse.json(
+      { error: "Cannot issue a receipt for a reversed or failed donation." },
+      { status: 400 }
     );
   }
 

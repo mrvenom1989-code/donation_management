@@ -33,7 +33,7 @@ export function ReportChartCard({ chart }: { chart: ReportChartData }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chart.data}
-              margin={{ top: 22, right: 8, left: 0, bottom: 8 }}
+              margin={{ top: 22, right: 10, left: 4, bottom: chart.data.length > 4 ? 18 : 8 }}
             >
               <CartesianGrid
                 strokeDasharray="3 3"
@@ -44,9 +44,13 @@ export function ReportChartCard({ chart }: { chart: ReportChartData }) {
                 dataKey="label"
                 tick={{ fontSize: 10 }}
                 interval={0}
-                angle={chart.data.length > 4 ? -15 : 0}
+                tickFormatter={(v: unknown) => {
+                  const s = String(v ?? "");
+                  return s.length > 14 ? `${s.slice(0, 12)}…` : s;
+                }}
+                angle={chart.data.length > 4 ? -20 : 0}
                 textAnchor={chart.data.length > 4 ? "end" : "middle"}
-                height={chart.data.length > 4 ? 44 : 26}
+                height={chart.data.length > 4 ? 56 : 28}
               />
               <YAxis
                 tick={{ fontSize: 11 }}

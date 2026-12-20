@@ -118,15 +118,18 @@ describe("Enhancements: Receipt Minimum, Campaign Manager Role & Structured Addr
     expect(isAmountEligibleForReceipt("140000.00")).toBe(true);
   });
 
-  it("grants Campaign Manager read-only audit/donation access plus campaign/event management", () => {
+  it("grants Campaign Manager Option B read-only access plus campaign/event management without audit/export/PDF", () => {
     expect(hasPermission("campaign_manager", "campaign:manage")).toBe(true);
     expect(hasPermission("campaign_manager", "donation:read_all")).toBe(true);
     expect(hasPermission("campaign_manager", "donor:read_all")).toBe(true);
-    expect(hasPermission("campaign_manager", "audit:read")).toBe(true);
-    expect(hasPermission("campaign_manager", "report:export")).toBe(true);
+    expect(hasPermission("campaign_manager", "expense:read_all")).toBe(true);
+    expect(hasPermission("campaign_manager", "audit:read")).toBe(false);
+    expect(hasPermission("campaign_manager", "report:export")).toBe(false);
+    expect(hasPermission("campaign_manager", "receipt:download_pdf")).toBe(false);
     expect(hasPermission("campaign_manager", "donation:create")).toBe(false);
     expect(hasPermission("campaign_manager", "donor:update")).toBe(false);
     expect(hasPermission("campaign_manager", "receipt:issue")).toBe(false);
+    expect(hasPermission("campaign_manager", "donation:reverse")).toBe(false);
     expect(canCreateRole("administrator", "campaign_manager")).toBe(true);
   });
 
