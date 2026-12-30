@@ -316,6 +316,7 @@ export default function AdminEventsPage() {
               </label>
               <input
                 required
+                maxLength={160}
                 value={title}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -332,6 +333,7 @@ export default function AdminEventsPage() {
               </label>
               <input
                 required
+                maxLength={140}
                 value={slug}
                 onChange={(e) => {
                   setSlugEdited(true);
@@ -358,6 +360,7 @@ export default function AdminEventsPage() {
                 Location
               </label>
               <input
+                maxLength={200}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="1500 Sixmileway South, Lethbridge"
@@ -384,6 +387,7 @@ export default function AdminEventsPage() {
             </label>
             <textarea
               required
+              maxLength={4000}
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

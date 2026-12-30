@@ -130,7 +130,7 @@ export function AdminTopBar({ title }: { title: string }) {
               key={href}
               href={href}
               onClick={() => setMobileOpen(false)}
-              className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+              className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
             >
               {label}
             </Link>
@@ -138,14 +138,14 @@ export function AdminTopBar({ title }: { title: string }) {
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-[40px] items-center rounded-md px-3 py-2 text-[#8B0000] hover:bg-amber-50 font-medium"
+            className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-[#8B0000] hover:bg-amber-50 font-medium"
           >
             Public Site
           </Link>
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="mt-2 flex min-h-[40px] w-full items-center rounded-md border border-stone-300 px-3 py-2 text-left text-stone-700 hover:bg-stone-50 font-medium"
+            className="mt-2 flex min-h-[44px] w-full items-center rounded-md border border-stone-300 px-3 py-2 text-left text-stone-700 hover:bg-stone-50 font-medium"
           >
             Sign Out
           </button>

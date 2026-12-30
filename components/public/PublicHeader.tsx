@@ -149,28 +149,28 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
           <Link
             href="/#campaigns"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+            className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
           >
             Campaigns
           </Link>
           <Link
             href="/events"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+            className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
           >
             Events
           </Link>
           <Link
             href="/#leaderboard"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+            className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
           >
             Leaderboard
           </Link>
           <Link
             href="/donor"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+            className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
           >
             Donor Portal
           </Link>
@@ -178,7 +178,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
             <Link
               href="/admin"
               onClick={() => setMobileOpen(false)}
-              className="block rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
+              className="flex min-h-[44px] items-center rounded-md px-3 py-2 text-stone-700 hover:bg-amber-50 font-medium"
             >
               Management
             </Link>
@@ -187,7 +187,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-center text-stone-700 font-medium hover:bg-stone-50"
+              className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-md border border-stone-300 px-3 py-2 text-stone-700 font-medium hover:bg-stone-50"
             >
               Sign Out
             </button>
@@ -195,7 +195,7 @@ export function PublicHeader({ institutionName }: PublicHeaderProps) {
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
-              className="mt-2 block rounded-md bg-[#EA580C] px-3 py-2 text-center text-white font-semibold hover:bg-[#C2410C]"
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-md bg-[#EA580C] px-3 py-2 text-white font-semibold hover:bg-[#C2410C]"
             >
               Sign In
             </Link>

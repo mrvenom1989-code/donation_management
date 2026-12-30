@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminTopBar } from "@/components/admin/AdminTopBar";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
 import type { AppRole, Campaign, CampaignStatus } from "@/types/domain";
 
 const STATUS_OPTIONS: CampaignStatus[] = [
@@ -103,10 +104,11 @@ export default function AdminCampaignsPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (startDate && endDate && endDate < startDate) {
-      setError("End date cannot be earlier than start date.");
+      setModalError("End date cannot be earlier than start date.");
       return;
     }
     setSubmitting(true);
+    setModalError(null);
     setError(null);
     setMessage(null);
 
@@ -130,7 +132,7 @@ export default function AdminCampaignsPage() {
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(json.error || "Failed to create campaign.");
+      setModalError(json.error || "Failed to create campaign.");
       return;
     }
 
@@ -261,6 +263,8 @@ export default function AdminCampaignsPage() {
                 type="button"
                 onClick={() => {
                   setError(null);
+                  setModalError(null);
+                  setSlugEdited(false);
                   setCreateModalOpen(true);
                 }}
                 className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] shadow-sm"
@@ -306,12 +310,23 @@ export default function AdminCampaignsPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setCreateModalOpen(false)}
+                  onClick={() => {
+                    setModalError(null);
+                    setCreateModalOpen(false);
+                  }}
                   className="text-xs font-semibold text-stone-500 hover:text-stone-800"
                 >
                   Close
                 </button>
               </div>
+              {modalError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+                >
+                  {modalError}
+                </div>
+              )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
@@ -319,11 +334,21 @@ export default function AdminCampaignsPage() {
               </label>
               <input
                 required
+                maxLength={150}
                 value={name}
                 onChange={(e) => {
                   const next = e.target.value;
                   setName(next);
-                  if (!slugEdited) setSlug(toSlug(next));
+                  if (!slugEdited) {
+                    const generated = toSlug(next);
+                    if (
+                      generated.startsWith("campaign-") &&
+                      slug.startsWith("campaign-")
+                    ) {
+                      return;
+                    }
+                    setSlug(generated);
+                  }
                 }}
                 placeholder="e.g., Temple Expansion Fund"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -335,10 +360,17 @@ export default function AdminCampaignsPage() {
               </label>
               <input
                 required
+                maxLength={120}
                 value={slug}
                 onChange={(e) => {
-                  setSlugEdited(true);
-                  setSlug(toSlug(e.target.value));
+                  const val = e.target.value;
+                  if (!val.trim()) {
+                    setSlugEdited(false);
+                    setSlug("");
+                  } else {
+                    setSlugEdited(true);
+                    setSlug(toSlug(val));
+                  }
                 }}
                 placeholder="temple-expansion-fund"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -404,6 +436,7 @@ export default function AdminCampaignsPage() {
             </label>
             <textarea
               rows={3}
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Explain the purpose and community impact of this campaign..."
@@ -465,7 +498,7 @@ export default function AdminCampaignsPage() {
                       )}
                     </p>
                     <p className="text-xs text-stone-500">
-                      Target: ${c.target_amount} &middot; Slug: {c.slug}
+                      Target: {formatCadFromCents(parseAmountToCents(String(c.target_amount)))} &middot; Slug: {c.slug}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -567,6 +600,7 @@ export default function AdminCampaignsPage() {
                 </label>
                 <input
                   required
+                  maxLength={150}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -578,6 +612,7 @@ export default function AdminCampaignsPage() {
                 </label>
                 <input
                   required
+                  maxLength={120}
                   value={editSlug}
                   onChange={(e) => setEditSlug(toSlug(e.target.value))}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -645,6 +680,7 @@ export default function AdminCampaignsPage() {
               </label>
               <textarea
                 rows={3}
+                maxLength={2000}
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"

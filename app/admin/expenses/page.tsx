@@ -892,6 +892,7 @@ export default function AdminExpensesPage() {
                 </label>
                 <input
                   required
+                  maxLength={250}
                   disabled={modalMode === "view"}
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
@@ -904,6 +905,7 @@ export default function AdminExpensesPage() {
                   Vendor / Payee
                 </label>
                 <input
+                  maxLength={150}
                   disabled={modalMode === "view"}
                   value={vendorName}
                   onChange={(e) => setVendorName(e.target.value)}

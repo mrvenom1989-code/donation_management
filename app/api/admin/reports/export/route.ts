@@ -6,7 +6,7 @@ import {
   mountainDateEndToUtcIso,
   mountainDateStartToUtcIso,
 } from "@/lib/utilities/datetime";
-import { parseAmountToCents } from "@/lib/utilities/money";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
 import { summarizeDonations } from "@/modules/donations/rules";
 import {
   toCsvBuffer,
@@ -186,7 +186,7 @@ export async function GET(request: Request) {
   const minAmountStr = minCents !== null ? (minCents / 100).toFixed(2) : null;
   const maxAmountStr = maxCents !== null ? (maxCents / 100).toFixed(2) : null;
 
-  const formatDollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+  const formatDollars = (cents: number) => formatCadFromCents(cents);
 
   let title = "SHSSA Report";
   let columns: ExportColumn[] = [];
@@ -783,7 +783,7 @@ export async function GET(request: Request) {
         status: "TOTAL (All)",
         count: allMatched.length,
         contributors: allMatchedDonors.size,
-        total_amount: `Verified: ${(allVerifiedCents / 100).toFixed(2)}`,
+        total_amount: `Verified: ${formatDollars(allVerifiedCents)}`,
         note: "Only Verified counts as collected",
       };
       summary = {
@@ -911,7 +911,7 @@ export async function GET(request: Request) {
       {
         category: "Pending (Not Yet Collected)",
         count: s.pendingCount,
-        total: `$${(s.pendingTotalPaise / 100).toFixed(2)}`,
+        total: formatCadFromCents(s.pendingTotalPaise),
       },
       { category: "Failed", count: s.failedCount, total: "Excluded" },
       { category: "Reversed", count: s.reversedCount, total: "Excluded" },
@@ -926,7 +926,7 @@ export async function GET(request: Request) {
       totalLabel: "Verified Collected",
       totalAmount: s.verifiedTotalFormatted,
       secondaryLabel: "Pending (Uncollected)",
-      secondaryValue: `$${(s.pendingTotalPaise / 100).toFixed(2)}`,
+      secondaryValue: formatCadFromCents(s.pendingTotalPaise),
     };
   } else if (type === "expense_register") {
     title = "Expense & Utilization Register";
@@ -1064,7 +1064,7 @@ export async function GET(request: Request) {
     const campaignsPromise = includeCampaigns
       ? auth.supabase
           .from("campaigns")
-          .select("id, name, status, is_deleted")
+          .select("id, name, slug, status, is_deleted")
           .order("name", { ascending: true })
       : Promise.resolve({ data: null, error: null });
     const campaignsRes = await campaignsPromise;

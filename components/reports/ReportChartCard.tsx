@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -19,6 +20,19 @@ export interface ReportChartData {
 }
 
 export function ReportChartCard({ chart }: { chart: ReportChartData }) {
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 479px)").matches
+      : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 479px)");
+    const update = () => setIsNarrow(mq.matches);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   return (
     <div className="min-w-0 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
       <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600 mb-3">
@@ -71,20 +85,25 @@ export function ReportChartCard({ chart }: { chart: ReportChartData }) {
                 maxBarSize={44}
                 radius={[6, 6, 0, 0]}
               >
-                <LabelList
-                  dataKey="value"
-                  position="top"
-                  style={{ fontSize: 10, fontWeight: 700, fill: "#292524" }}
-                  formatter={(val: unknown) => {
-                    const n = Number(val ?? 0);
-                    if (chart.unit === "currency") {
-                      return `$${n.toLocaleString("en-CA", {
-                        maximumFractionDigits: 2,
-                      })}`;
-                    }
-                    return String(n);
-                  }}
-                />
+                {!isNarrow && (
+                  <LabelList
+                    dataKey="value"
+                    position="top"
+                    style={{ fontSize: 10, fontWeight: 700, fill: "#292524" }}
+                    formatter={(val: unknown) => {
+                      const n = Number(val ?? 0);
+                      if (chart.unit === "currency") {
+                        return n.toLocaleString("en-CA", {
+                          style: "currency",
+                          currency: "CAD",
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        });
+                      }
+                      return String(n);
+                    }}
+                  />
+                )}
               </Bar>
             </BarChart>
           </ResponsiveContainer>

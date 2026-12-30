@@ -1186,7 +1186,7 @@ export default function AdminDonationsAndReceiptsPage() {
               {campaigns.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
-                  {c.is_deleted ? " (Archived)" : ""}
+                  {c.is_deleted ? ` (Archived · ${c.slug})` : ""}
                 </option>
               ))}
             </select>
@@ -1677,7 +1677,7 @@ export default function AdminDonationsAndReceiptsPage() {
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
-                        {c.is_deleted ? " (Archived)" : ""}
+                        {c.is_deleted ? ` (Archived · ${c.slug})` : ""}
                       </option>
                     ))}
                 </select>
@@ -1789,6 +1789,7 @@ export default function AdminDonationsAndReceiptsPage() {
                 <input
                   disabled={modalMode === "view"}
                   value={txRef}
+                  maxLength={150}
                   onChange={(e) => setTxRef(e.target.value)}
                   placeholder="Optional reference number"
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-600 disabled:cursor-not-allowed"
@@ -1806,7 +1807,15 @@ export default function AdminDonationsAndReceiptsPage() {
                 <div>
                   <p className="text-stone-500">Advantage</p>
                   <p className="font-semibold text-stone-800">
-                    ${advantageAmount || "0.00"}
+                    {(() => {
+                      try {
+                        return formatCadFromCents(
+                          parseAmountToCents((advantageAmount || "0.00").trim())
+                        );
+                      } catch {
+                        return "$0.00";
+                      }
+                    })()}
                   </p>
                 </div>
                 <div>

@@ -41,6 +41,27 @@
 1. Run `supabase/migrations/0008_donation_attachments_bucket.sql` in the Supabase SQL Editor.
 2. Proceed to **Phase 8 (Hardening & Vercel Deployment)** — commit & push to GitHub, deploy to Vercel (`sanatanlethbridge.com`), configure Supabase Auth redirect URLs, and connect your external backup script.
 
+## Session 15 — 2026-12-30 (Latest QA Register Fixes, 2-Step Structured Donor Registration & Same-Email Family Profile Switcher)
+
+### Completed Work
+- **Latest QA Defect Register (`master_defect_register_latest build.csv` — 0 Critical, 0 High)**:
+  - `DEF-NB-011` (Option B) and `DEF-NB-005` confirmed closed/by-design by product owner (new donor request alerts already deliver to `super_admin`).
+  - `DEF-P4-07` & `DEF-P3-05` (`app/admin/campaigns/page.tsx`): Moved **Create Campaign** validation/409 errors into `modalError` inside the dialog (`role="alert"`), reset `slugEdited` when slug is cleared, and stabilized generated Unicode `campaign-` fallback slugs while typing.
+  - `DEF-NB-022` & `DEF-NB-023` (`app/api/admin/reports/export/route.ts`, `app/admin/reports/page.tsx`, `app/admin/campaigns/page.tsx`, `app/admin/donations/page.tsx`, `components/donor/DonorPortalClient.tsx`): Standardized KPI totals, `totalsRow` (keeping `$` prefix and commas), `campaign_report` status total, campaign targets, donation advantage preview, donation history (`dn.amount`), and donor requests to 2-decimal `en-CA` formatting via `formatCadFromCents()`.
+  - `DEF-P2-01` & `DEF-P2-04` (`app/api/admin/reports/export/route.ts`, `app/admin/reports/page.tsx`, `app/admin/donations/page.tsx`): Appended `slug` to archived campaign filter dropdown options (`(Archived · <slug>)`) and wrapped long report table text columns (`min-w-[140px] max-w-[260px] break-words`).
+  - `DEF-NB-020` (`app/admin/reports/page.tsx`): Added `forbidden` state on `403` to show a clean **Access Restricted** card without rendering tabs or Export buttons.
+  - `DEF-NB-024`, `DEF-NB-028`, `DEF-NB-029`, `DEF-NB-030`, `DEF-P3-07`: Shortened `/admin/donors` placeholder (`"Search name, email, or DNR-ID"`), clarified Reports Quick Search (`"Filter current page..."`), hid inline chart bar-top labels below `480px` with lazy `useState` `matchMedia` init (`ReportChartCard.tsx`), added `htmlFor`/`id` pairings on `/donor`, changed `/events` card titles to `<h2>`, bumped mobile drawer tap targets to `min-h-[44px]`, and added consistent `maxLength`/`type="tel"`/`pattern` attributes (allowing `\.` for dots).
+- **2-Step Donor Registration & Structured Profile Modal (Option 1)**:
+  - `app/api/donor/auth/request-otp/route.ts` & `app/register/page.tsx`: Step 1 collects `Email *`, `First Name`, `Last Name`, and `Mobile Number` (no `postal_address` required at Step 1; `email` `maxLength={200}` matching Zod) and never overwrites existing offline donor profiles pre-OTP. Step 2 verifies OTP + sets password, navigating via `window.location.assign("/donor")`.
+  - `app/api/donor/me/route.ts`: `GET` returns structured name/address fields, `needs_profile_completion`, and `familyProfiles`; `PATCH` accepts structured fields (keeping `full_name` & `postal_address` synced) and strips auth secrets from its response.
+  - `app/api/donor/requests/route.ts`: Blocks submitting donation requests (`400`) when required receipt address fields are missing.
+  - `components/donor/DonorPortalClient.tsx`: Auto-opens structured **Complete Your Donor Profile** modal when address is missing, shows persistent banner, blocks **Donate Now** until completed, and uses structured fields in **My Profile**.
+- **Same-Email Family Profile Switcher (Approach A)**:
+  - Added `app/api/donor/auth/switch-profile/route.ts`: `POST` verifies target `donorId` is active and shares the exact verified `session.email` (zero cross-email IDOR), then re-issues `shssa_donor_session`.
+  - Added **Profile** dropdown in `/donor` Welcome header when multiple active donor profiles share the verified email.
+- **Verification**:
+  - `typecheck`: 0 errors | `lint`: 0 errors, 0 warnings | Vitest: **9/9 files (38/38 tests)** passed | `next build`: succeeded (38s) | Full Regression Suite (production build, `us-east-2` test DB): **106/106 passed, 0 failed** (0 JS/console errors; Campaign Collection Report reconciled 100% at `$153,833.61`).
+
 ## Session 14 — 2026-12-20 (QA Defect Register Fixes: `DEF-NB-002` through `DEF-NB-014` & Receipt Reissue)
 
 ### Completed Work

@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function DonorRegisterPage() {
-  const router = useRouter();
   const [step, setStep] = useState<"request" | "verify">("request");
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
-  const [postalAddress, setPostalAddress] = useState("");
 
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
@@ -29,9 +27,9 @@ export default function DonorRegisterPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email: email.trim().toLowerCase(),
-        full_name: fullName.trim() || undefined,
+        first_name: firstName.trim() || undefined,
+        last_name: lastName.trim() || undefined,
         mobile_number: mobileNumber.trim() || undefined,
-        postal_address: postalAddress.trim() || null,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -68,8 +66,7 @@ export default function DonorRegisterPage() {
       return;
     }
 
-    router.push("/donor");
-    router.refresh();
+    window.location.assign("/donor");
   }
 
   return (
@@ -126,51 +123,80 @@ export default function DonorRegisterPage() {
           {step === "request" ? (
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label
+                  htmlFor="reg-email"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
                   Email Address *
                 </label>
                 <input
+                  id="reg-email"
                   type="email"
                   required
+                  maxLength={200}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Full Name (required for new donors)
-                </label>
-                <input
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Your full name"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="reg-first-name"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    First Name
+                  </label>
+                  <input
+                    id="reg-first-name"
+                    maxLength={80}
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First name"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="reg-last-name"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    Last Name
+                  </label>
+                  <input
+                    id="reg-last-name"
+                    maxLength={80}
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Last name"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Mobile Number (required for new donors)
+                <label
+                  htmlFor="reg-mobile"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Mobile Number
                 </label>
                 <input
+                  id="reg-mobile"
+                  type="tel"
+                  maxLength={25}
+                  pattern="[0-9+\-\s\(\)\.]{7,25}"
                   value={mobileNumber}
                   onChange={(e) => setMobileNumber(e.target.value)}
                   placeholder="+1 403-555-0199"
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Postal Address (required for official receipts)
-                </label>
-                <input
-                  value={postalAddress}
-                  onChange={(e) => setPostalAddress(e.target.value)}
-                  placeholder="Street, City, AB, Postal Code"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
-              </div>
+              <p className="text-[11px] text-stone-500">
+                New donors: enter your name and mobile number above. Returning
+                offline donors only need their email address. You&apos;ll
+                complete your receipt address right after verifying your email.
+              </p>
 
               <button
                 type="submit"

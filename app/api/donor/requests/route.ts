@@ -22,16 +22,22 @@ export async function POST(request: Request) {
   let actorId: string | null = null;
 
   const donorSession = await getDonorSession();
+  let needsProfileCompletion = false;
   if (donorSession) {
     const { data: donor } = await admin
       .from("donors")
-      .select("id, full_name")
+      .select("id, full_name, address_line1, city, province, postal_code")
       .eq("id", donorSession.donorId)
       .eq("is_deleted", false)
       .maybeSingle();
     if (donor) {
       donorId = donor.id;
       donorName = donor.full_name;
+      needsProfileCompletion =
+        !donor.address_line1?.trim() ||
+        !donor.city?.trim() ||
+        !donor.province?.trim() ||
+        !donor.postal_code?.trim();
     }
   } else {
     const supabase = await createSupabaseServerClient();
@@ -44,12 +50,26 @@ export async function POST(request: Request) {
         donorId = donor.id;
         donorName = donor.full_name;
         actorId = user.id;
+        needsProfileCompletion =
+          !donor.address_line1?.trim() ||
+          !donor.city?.trim() ||
+          !donor.province?.trim() ||
+          !donor.postal_code?.trim();
       }
     }
   }
 
   if (!donorId) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (needsProfileCompletion) {
+    return NextResponse.json(
+      {
+        error:
+          "Please complete your receipt address in your donor profile before submitting a donation request.",
+      },
+      { status: 400 }
+    );
   }
 
   const body = await request.json().catch(() => null);

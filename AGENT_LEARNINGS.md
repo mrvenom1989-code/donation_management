@@ -45,3 +45,8 @@
   - Keep `assertPermission()` error messages generic (`"Forbidden: you do not have permission to perform this action."`) so internal permission keys are never exposed in 403 responses.
   - `campaign_manager` uses Option B balanced read-only access: read-only Donations, Donors, Expenses + Campaign/Event management, **no** `audit:read`, `report:export`, or `receipt:download_pdf`.
   - When updating a function like `is_audit_reader()` in RLS migrations, double-check dependent `SECURITY INVOKER` RPCs (e.g., `get_donation_summary()`) so roles with read-only KPI access continue to work.
+- **Donor Registration, Structured Profiles & Multi-Profile Households**:
+  - Keep Step 1 of `/register` (`POST /api/donor/auth/request-otp`) free of `postal_address` requirements and never mutate an existing offline donor's profile before OTP verification. Collect/confirm structured address fields (`address_line1`, `address_line2`, `city`, `province`, `postal_code`) after authentication via the **Complete Your Donor Profile** modal on `/donor`, while gating `POST /api/donor/requests` server-side if required address fields are missing.
+  - Because `donors` allows multiple active profiles sharing one email (e.g., family members), `POST /api/donor/auth/switch-profile` enables switching `shssa_donor_session.donorId` strictly across active rows matching `session.email` (preventing cross-email IDOR with zero schema migration).
+  - Always strip sensitive auth columns from `PATCH /api/donor/me` responses as well as `GET /api/donor/me`.
+  - Keep client phone HTML5 patterns permissive for dots (`[0-9+\-\s\(\)\.]{7,25}`) so existing records containing `403.555.0199` are not blocked from saving.

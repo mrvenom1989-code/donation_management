@@ -498,7 +498,7 @@ export default function AdminDonorsPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, mobile, email, or DNR-..."
+                placeholder="Search name, email, or DNR-ID"
                 className="w-full sm:w-72 rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
               />
               {(canSoftDeleteOrRestore || role === "auditor") && (

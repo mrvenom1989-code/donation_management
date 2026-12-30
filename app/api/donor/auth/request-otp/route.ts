@@ -3,14 +3,15 @@ import { z } from "zod";
 import { generateNumericOtp, hashOtpCode } from "@/lib/auth/donor-session";
 import { sendDonorOtpEmailViaGmail } from "@/lib/integrations/gmail";
 import { getInstitutionDetails } from "@/lib/institution";
-import { splitFullNameFallback } from "@/lib/utilities/donor-fields";
+import { formatFullName, splitFullNameFallback } from "@/lib/utilities/donor-fields";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const requestOtpSchema = z.object({
   email: z.string().trim().email().max(200),
+  first_name: z.string().trim().min(1).max(80).optional(),
+  last_name: z.string().trim().min(1).max(80).optional(),
   full_name: z.string().trim().min(2).max(160).optional(),
   mobile_number: z.string().trim().min(7).max(30).optional(),
-  postal_address: z.string().trim().max(500).optional().nullable(),
 });
 
 export async function POST(request: Request) {
@@ -55,31 +56,40 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: updErr.message }, { status: 400 });
     }
   } else {
-    if (
-      !parsed.data.full_name ||
-      !parsed.data.mobile_number ||
-      !parsed.data.postal_address?.trim()
-    ) {
+    let firstName = parsed.data.first_name?.trim() ?? "";
+    let lastName = parsed.data.last_name?.trim() ?? "";
+    if ((!firstName || !lastName) && parsed.data.full_name) {
+      const split = splitFullNameFallback(parsed.data.full_name);
+      firstName = firstName || split.firstName;
+      lastName = lastName || split.lastName;
+    }
+
+    if (!firstName || !lastName || !parsed.data.mobile_number) {
       return NextResponse.json(
         {
           error:
-            "Full name, mobile number, and postal address are required for new donor registration.",
+            "First name, last name, and mobile number are required for new donor registration.",
+          requiresDetails: true,
         },
         { status: 400 }
       );
     }
 
-    targetName = parsed.data.full_name;
-    const { firstName, lastName } = splitFullNameFallback(parsed.data.full_name);
+    const fullName = formatFullName(firstName, lastName);
+    targetName = fullName;
     const { error: insErr } = await admin.from("donors").insert({
       donor_code: "",
       first_name: firstName,
       last_name: lastName,
-      full_name: parsed.data.full_name,
+      full_name: fullName,
       mobile_number: parsed.data.mobile_number.replace(/\s+/g, ""),
       email: normalizedEmail,
-      address_line1: parsed.data.postal_address.trim(),
-      postal_address: parsed.data.postal_address.trim(),
+      address_line1: null,
+      address_line2: null,
+      city: null,
+      province: null,
+      postal_code: null,
+      postal_address: null,
       is_email_verified: false,
       otp_code_hash: otpHash,
       otp_expires_at: expiresAt,

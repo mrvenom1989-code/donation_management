@@ -3,7 +3,31 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import type { Donor } from "@/types/domain";
+import { formatCadFromCents, parseAmountToCents } from "@/lib/utilities/money";
+
+interface SafeDonorProfile {
+  id: string;
+  donor_code: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  mobile_number: string;
+  email: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  province: string;
+  postal_code: string;
+  postal_address: string | null;
+  is_email_verified: boolean;
+  needs_profile_completion?: boolean;
+}
+
+interface FamilyProfileOption {
+  id: string;
+  donor_code: string;
+  full_name: string;
+}
 
 interface ActiveCampaignOption {
   id: string;
@@ -41,7 +65,9 @@ export function DonorPortalClient() {
   const searchParams = useSearchParams();
   const initialCampaignSlug = searchParams.get("campaign") ?? "";
 
-  const [donor, setDonor] = useState<Donor | null>(null);
+  const [donor, setDonor] = useState<SafeDonorProfile | null>(null);
+  const [familyProfiles, setFamilyProfiles] = useState<FamilyProfileOption[]>([]);
+  const [switchingProfile, setSwitchingProfile] = useState(false);
   const [requests, setRequests] = useState<DonorRequestRow[]>([]);
   const [donations, setDonations] = useState<DonorDonationRow[]>([]);
   const [campaigns, setCampaigns] = useState<ActiveCampaignOption[]>([]);
@@ -56,11 +82,18 @@ export function DonorPortalClient() {
   const [notes, setNotes] = useState("");
   const [submittingReq, setSubmittingReq] = useState(false);
 
-  // Profile edit state
-  const [fullName, setFullName] = useState("");
+  // Structured Profile fields (used in both Complete Profile Modal & My Profile section)
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
-  const [postalAddress, setPostalAddress] = useState("");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [province, setProvince] = useState("Alberta");
+  const [postalCode, setPostalCode] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const loadPortal = useCallback(async () => {
     setLoading(true);
@@ -68,21 +101,29 @@ export function DonorPortalClient() {
     const res = await fetch("/api/donor/me");
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
+      setDonor(null);
       setError(json.error || "Unable to load your donor portal.");
       setLoading(false);
       return;
     }
 
-    const d = json.donor as Donor;
+    const d = json.donor as SafeDonorProfile;
     const campList = (json.campaigns ?? []) as ActiveCampaignOption[];
     setDonor(d);
+    setFamilyProfiles(json.familyProfiles ?? []);
     setRequests(json.requests ?? []);
     setDonations(json.donations ?? []);
     setCampaigns(campList);
 
-    setFullName(d.full_name);
-    setMobileNumber(d.mobile_number);
-    setPostalAddress(d.postal_address ?? "");
+    setFirstName(d.first_name ?? "");
+    setLastName(d.last_name ?? "");
+    setMobileNumber(d.mobile_number ?? "");
+    setAddressLine1(d.address_line1 ?? "");
+    setAddressLine2(d.address_line2 ?? "");
+    setCity(d.city ?? "");
+    setProvince(d.province || "Alberta");
+    setPostalCode(d.postal_code ?? "");
+    setShowCompleteModal(Boolean(d.needs_profile_completion));
 
     if (initialCampaignSlug) {
       const match = campList.find((c) => c.slug === initialCampaignSlug);
@@ -96,8 +137,32 @@ export function DonorPortalClient() {
     void loadPortal();
   }, [loadPortal]);
 
+  async function handleSwitchProfile(nextDonorId: string) {
+    if (!nextDonorId || nextDonorId === donor?.id) return;
+    setSwitchingProfile(true);
+    setError(null);
+    setMessage(null);
+    const res = await fetch("/api/donor/auth/switch-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ donorId: nextDonorId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setSwitchingProfile(false);
+    if (!res.ok) {
+      setError(json.error || "Failed to switch profile.");
+      return;
+    }
+    setMessage(`Switched to ${json.activeProfile?.full_name ?? "selected profile"}.`);
+    await loadPortal();
+  }
+
   async function handleSubmitRequest(e: React.FormEvent) {
     e.preventDefault();
+    if (donor?.needs_profile_completion) {
+      setShowCompleteModal(true);
+      return;
+    }
     setSubmittingReq(true);
     setError(null);
     setMessage(null);
@@ -131,30 +196,50 @@ export function DonorPortalClient() {
     await loadPortal();
   }
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveProfileRequest(fromModal: boolean) {
     setSavingProfile(true);
     setError(null);
+    setModalError(null);
     setMessage(null);
 
     const res = await fetch("/api/donor/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        full_name: fullName,
+        first_name: firstName,
+        last_name: lastName,
         mobile_number: mobileNumber,
-        postal_address: postalAddress || null,
+        address_line1: addressLine1,
+        address_line2: addressLine2 || null,
+        city,
+        province,
+        postal_code: postalCode,
       }),
     });
     const json = await res.json().catch(() => ({}));
     setSavingProfile(false);
 
     if (!res.ok) {
-      setError(json.error || "Failed to update profile.");
+      if (fromModal) {
+        setModalError(json.error || "Failed to save profile.");
+      } else {
+        setError(json.error || "Failed to update profile.");
+      }
       return;
     }
+    setShowCompleteModal(false);
     setMessage("Your profile details have been updated.");
     await loadPortal();
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    await saveProfileRequest(false);
+  }
+
+  async function handleCompleteModalSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await saveProfileRequest(true);
   }
 
   if (loading) {
@@ -208,7 +293,47 @@ export function DonorPortalClient() {
             &middot; {donor.email}
           </p>
         </div>
+
+        {familyProfiles.length > 1 && (
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="family-profile-switcher"
+              className="text-xs font-semibold text-stone-600"
+            >
+              Profile:
+            </label>
+            <select
+              id="family-profile-switcher"
+              value={donor.id}
+              disabled={switchingProfile}
+              onChange={(e) => void handleSwitchProfile(e.target.value)}
+              className="rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-1.5 text-xs font-semibold text-[#8B0000]"
+            >
+              {familyProfiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name} ({p.donor_code})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
+
+      {donor.needs_profile_completion && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-amber-950 font-medium">
+            Please complete your mailing address for official donation receipts
+            before submitting a donation request.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowCompleteModal(true)}
+            className="rounded-lg bg-[#EA580C] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#C2410C]"
+          >
+            Complete Profile
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -239,10 +364,14 @@ export function DonorPortalClient() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label
+              htmlFor="donor-req-amount"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
               Amount ($) *
             </label>
             <input
+              id="donor-req-amount"
               required
               type="number"
               step="0.01"
@@ -255,10 +384,14 @@ export function DonorPortalClient() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label
+              htmlFor="donor-req-campaign"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
               Campaign / Purpose *
             </label>
             <select
+              id="donor-req-campaign"
               required
               value={campaignId}
               onChange={(e) => setCampaignId(e.target.value)}
@@ -278,10 +411,15 @@ export function DonorPortalClient() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-stone-700 mb-1">
+          <label
+            htmlFor="donor-req-notes"
+            className="block text-xs font-semibold text-stone-700 mb-1"
+          >
             Notes / Preferred Contact Time (Optional)
           </label>
           <textarea
+            id="donor-req-notes"
+            maxLength={1000}
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -290,8 +428,12 @@ export function DonorPortalClient() {
           />
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700">
+        <label
+          htmlFor="donor-req-anon"
+          className="inline-flex items-center gap-2 text-xs font-medium text-stone-700"
+        >
           <input
+            id="donor-req-anon"
             type="checkbox"
             checked={isAnon}
             onChange={(e) => setIsAnon(e.target.checked)}
@@ -305,7 +447,11 @@ export function DonorPortalClient() {
             disabled={submittingReq}
             className="w-full sm:w-auto rounded-lg bg-[#EA580C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
           >
-            {submittingReq ? "Submitting..." : "Submit Donation Request"}
+            {submittingReq
+              ? "Submitting..."
+              : donor.needs_profile_completion
+              ? "Complete Profile to Donate"
+              : "Submit Donation Request"}
           </button>
         </div>
       </form>
@@ -354,7 +500,9 @@ export function DonorPortalClient() {
                         {dn.payment_method.replace("_", " ")}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
-                        ${dn.amount}
+                        {formatCadFromCents(
+                          parseAmountToCents(String(dn.amount))
+                        )}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <span
@@ -406,8 +554,10 @@ export function DonorPortalClient() {
               >
                 <div>
                   <p className="font-semibold text-stone-900">
-                    ${r.requested_amount} &mdash;{" "}
-                    {r.campaigns?.name ?? "General Donation"}
+                    {formatCadFromCents(
+                      parseAmountToCents(String(r.requested_amount))
+                    )}{" "}
+                    &mdash; {r.campaigns?.name ?? "General Donation"}
                   </p>
                   {r.notes && (
                     <p className="text-xs text-stone-500">{r.notes}</p>
@@ -430,36 +580,137 @@ export function DonorPortalClient() {
         <h2 className="text-lg font-bold text-stone-900">My Profile</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Full Name *
+            <label
+              htmlFor="donor-profile-first"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              First Name *
             </label>
             <input
+              id="donor-profile-first"
               required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              maxLength={80}
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label
+              htmlFor="donor-profile-last"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              Last Name *
+            </label>
+            <input
+              id="donor-profile-last"
+              required
+              maxLength={80}
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="donor-profile-mobile"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
               Mobile Number *
             </label>
             <input
+              id="donor-profile-mobile"
+              type="tel"
               required
+              maxLength={25}
+              pattern="[0-9+\-\s\(\)\.]{7,25}"
               value={mobileNumber}
               onChange={(e) => setMobileNumber(e.target.value)}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Postal Address *
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="donor-profile-addr1"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              Address Line 1 *
             </label>
             <input
+              id="donor-profile-addr1"
               required
-              value={postalAddress}
-              onChange={(e) => setPostalAddress(e.target.value)}
+              maxLength={160}
+              value={addressLine1}
+              onChange={(e) => setAddressLine1(e.target.value)}
+              placeholder="Street number and name"
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="donor-profile-addr2"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              Address Line 2 (Optional)
+            </label>
+            <input
+              id="donor-profile-addr2"
+              maxLength={160}
+              value={addressLine2}
+              onChange={(e) => setAddressLine2(e.target.value)}
+              placeholder="Apt, Suite, Unit"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="donor-profile-city"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              City *
+            </label>
+            <input
+              id="donor-profile-city"
+              required
+              maxLength={100}
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Lethbridge"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="donor-profile-province"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              Province *
+            </label>
+            <input
+              id="donor-profile-province"
+              required
+              maxLength={100}
+              value={province}
+              onChange={(e) => setProvince(e.target.value)}
+              placeholder="Alberta"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="donor-profile-postal"
+              className="block text-xs font-semibold text-stone-700 mb-1"
+            >
+              Postal Code *
+            </label>
+            <input
+              id="donor-profile-postal"
+              required
+              maxLength={20}
+              value={postalCode}
+              onChange={(e) => setPostalCode(e.target.value)}
+              placeholder="T1K 8G2"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase"
             />
           </div>
         </div>
@@ -471,6 +722,208 @@ export function DonorPortalClient() {
           {savingProfile ? "Saving..." : "Save Profile"}
         </button>
       </form>
+
+      {/* Complete Your Profile Modal (shown right after OTP registration when address is missing) */}
+      {showCompleteModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complete-profile-title"
+        >
+          <form
+            onSubmit={handleCompleteModalSubmit}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="complete-profile-title"
+                  className="text-lg font-bold text-stone-900"
+                >
+                  Complete Your Donor Profile
+                </h2>
+                <p className="mt-1 text-xs text-stone-500">
+                  Your email is verified. Please confirm your name, mobile
+                  number, and mailing address for official donation receipts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCompleteModal(false)}
+                className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+              >
+                Later
+              </button>
+            </div>
+
+            {modalError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+              >
+                {modalError}
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="cp-first"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  First Name *
+                </label>
+                <input
+                  id="cp-first"
+                  required
+                  maxLength={80}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="cp-last"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Last Name *
+                </label>
+                <input
+                  id="cp-last"
+                  required
+                  maxLength={80}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="cp-mobile"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Mobile Number *
+                </label>
+                <input
+                  id="cp-mobile"
+                  type="tel"
+                  required
+                  maxLength={25}
+                  pattern="[0-9+\-\s\(\)\.]{7,25}"
+                  value={mobileNumber}
+                  onChange={(e) => setMobileNumber(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="cp-addr1"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Address Line 1 *
+                </label>
+                <input
+                  id="cp-addr1"
+                  required
+                  maxLength={160}
+                  value={addressLine1}
+                  onChange={(e) => setAddressLine1(e.target.value)}
+                  placeholder="Street number and name"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="cp-addr2"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  Address Line 2 (Optional)
+                </label>
+                <input
+                  id="cp-addr2"
+                  maxLength={160}
+                  value={addressLine2}
+                  onChange={(e) => setAddressLine2(e.target.value)}
+                  placeholder="Apt, Suite, Unit"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="cp-city"
+                  className="block text-xs font-semibold text-stone-700 mb-1"
+                >
+                  City *
+                </label>
+                <input
+                  id="cp-city"
+                  required
+                  maxLength={100}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Lethbridge"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="cp-province"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    Province *
+                  </label>
+                  <input
+                    id="cp-province"
+                    required
+                    maxLength={100}
+                    value={province}
+                    onChange={(e) => setProvince(e.target.value)}
+                    placeholder="Alberta"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="cp-postal"
+                    className="block text-xs font-semibold text-stone-700 mb-1"
+                  >
+                    Postal Code *
+                  </label>
+                  <input
+                    id="cp-postal"
+                    required
+                    maxLength={20}
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="T1K 8G2"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-3 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => setShowCompleteModal(false)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Later
+              </button>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="rounded-lg bg-[#EA580C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#C2410C] disabled:opacity-50"
+              >
+                {savingProfile ? "Saving..." : "Save & Continue"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

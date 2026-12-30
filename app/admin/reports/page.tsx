@@ -34,8 +34,31 @@ const REPORT_TABS = [
 interface CampaignOption {
   id: string;
   name: string;
+  slug?: string;
   status: string;
   is_deleted?: boolean;
+}
+
+const MONEY_COL_KEYS = new Set([
+  "amount",
+  "verified_amount",
+  "target_amount",
+  "total_amount",
+  "requested_amount",
+  "advantage_amount",
+]);
+
+function formatReportCell(key: string, val: unknown): string {
+  if (val == null || val === "") return "";
+  const raw = String(val);
+  if (MONEY_COL_KEYS.has(key) && /^-?\d+(\.\d+)?$/.test(raw.trim())) {
+    try {
+      return formatCadFromCents(parseAmountToCents(raw.trim()));
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
 }
 
 interface ReportSummary {
@@ -140,6 +163,7 @@ export default function AdminReportsHubPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const loadedCampaignsRef = useRef(false);
 
   const supportsAmountRange =
@@ -209,9 +233,14 @@ export default function AdminReportsHubPage() {
         if (signal?.aborted) return;
         setLoading(false);
         if (!res.ok) {
+          if (res.status === 403) {
+            setForbidden(true);
+            setPreview(null);
+          }
           setError(json.error || "Unable to load report.");
           return;
         }
+        setForbidden(false);
         if (Array.isArray(json.campaigns)) {
           setCampaigns(json.campaigns);
           loadedCampaignsRef.current = true;
@@ -354,6 +383,27 @@ export default function AdminReportsHubPage() {
       : "Any Amount";
 
   const activeTabMeta = REPORT_TABS.find((t) => t.value === reportType);
+
+  if (forbidden) {
+    return (
+      <div className="min-h-screen bg-stone-50/60">
+        <AdminTopBar title="Reporting Hub & Exports" />
+        <main className="mx-auto max-w-4xl p-4 sm:p-6">
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-white p-6 sm:p-8 shadow-sm space-y-2"
+          >
+            <h1 className="text-lg font-bold text-stone-900">
+              Access Restricted
+            </h1>
+            <p className="text-sm text-red-700">
+              {error || "You do not have permission to view or export reports."}
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-stone-50/60">
@@ -506,7 +556,7 @@ export default function AdminReportsHubPage() {
                       <option key={c.id} value={c.id}>
                         {c.name}
                         {c.is_deleted
-                          ? " (Archived)"
+                          ? ` (Archived${c.slug ? ` · ${c.slug}` : ""})`
                           : c.status === "draft"
                           ? " (Draft)"
                           : ""}
@@ -523,7 +573,7 @@ export default function AdminReportsHubPage() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter visible rows..."
+                  placeholder="Filter current page..."
                   className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs sm:text-sm"
                 />
               </div>
@@ -783,15 +833,32 @@ export default function AdminReportsHubPage() {
                       </tr>
                     ) : (
                       filteredRows.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-amber-50/30">
-                          {preview.columns.map((col) => (
-                            <td
-                              key={col.key}
-                              className="px-3 py-2 whitespace-nowrap text-stone-700"
-                            >
-                              {row[col.key] == null ? "" : String(row[col.key])}
-                            </td>
-                          ))}
+                        <tr key={idx} className="hover:bg-amber-50/30 align-top">
+                          {preview.columns.map((col) => {
+                            const isWrapCol =
+                              col.key === "details" ||
+                              col.key === "reason" ||
+                              col.key === "cancellation_reason" ||
+                              col.key === "purpose" ||
+                              col.key === "notes" ||
+                              col.key === "address" ||
+                              col.key === "campaign" ||
+                              col.key === "donor_name";
+                            return (
+                              <td
+                                key={col.key}
+                                className={`px-3 py-2 text-stone-700 ${
+                                  isWrapCol
+                                    ? "min-w-[140px] max-w-[260px] break-words"
+                                    : "whitespace-nowrap"
+                                } ${
+                                  MONEY_COL_KEYS.has(col.key) ? "text-right font-medium" : ""
+                                }`}
+                              >
+                                {formatReportCell(col.key, row[col.key])}
+                              </td>
+                            );
+                          })}
                         </tr>
                       ))
                     )}
@@ -803,14 +870,16 @@ export default function AdminReportsHubPage() {
                           const cellVal =
                             visibleNumericTotalFormatted &&
                             col.key === numericKey
-                              ? visibleNumericTotalFormatted.replace(/^\$/, "")
+                              ? visibleNumericTotalFormatted
                               : preview.totalsRow?.[col.key];
                           return (
                             <td
                               key={col.key}
-                              className="px-3 py-2.5 whitespace-nowrap font-bold text-stone-900"
+                              className={`px-3 py-2.5 whitespace-nowrap font-bold text-stone-900 ${
+                                MONEY_COL_KEYS.has(col.key) ? "text-right" : ""
+                              }`}
                             >
-                              {cellVal == null ? "" : String(cellVal)}
+                              {formatReportCell(col.key, cellVal)}
                             </td>
                           );
                         })}
